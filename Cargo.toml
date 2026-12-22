@@ -1,6 +1,6 @@
 [package]
 name = "tiklite_engine"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 description = "Lightweight native Rust core for the TikLite OBS Studio 33 plugin"
 
@@ -10,6 +10,7 @@ crate-type = ["staticlib", "rlib"]
 
 [dependencies]
 base64 = "0.22"
+flate2 = "1.0"
 open = "5.3"
 rand = "0.8"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "multipart", "native-tls"] }
@@ -17,6 +18,7 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.10"
 thiserror = "2.0"
+tungstenite = { version = "0.24", default-features = false, features = ["handshake", "native-tls"] }
 url = "2.5"
 
 [profile.release]

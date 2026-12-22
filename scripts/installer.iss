@@ -2,7 +2,7 @@
 ; Installs directly to C:\ProgramData\obs-studio\plugins\tiklite\
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.0"
+  #define MyAppVersion "1.1.0"
 #endif
 
 #define MyAppName "TikLite - TikTok Live for OBS Studio"
@@ -12,6 +12,7 @@
 
 [Setup]
 AppId={{8F6C2B54-9D3E-4A2C-B7C1-5E1A94D3F101}
+AppMutex=TikLiteSetupSingleInstanceMutex
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 VersionInfoVersion={#MyAppVersion}.0

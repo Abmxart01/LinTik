@@ -1,3 +1,4 @@
+#include "chat-dock.hpp"
 #include "obs-integration.hpp"
 #include "obs-service.hpp"
 #include "task-pool.hpp"
@@ -28,11 +29,15 @@ void handleFrontendEvent(enum obs_frontend_event event, void *)
             g_integration->bindMainWindow();
             g_integration->scheduleStartupUpdateCheck();
         }
+        tiklite::ChatDockController::shared().syncForService(
+            tiklite::isActiveObsServiceTikLite(), tiklite::isActiveObsServiceTikLite());
         break;
     case OBS_FRONTEND_EVENT_PROFILE_CHANGED:
         if (g_integration) {
             g_integration->bindMainWindow();
         }
+        tiklite::ChatDockController::shared().syncForService(
+            tiklite::isActiveObsServiceTikLite(), false);
         break;
     case OBS_FRONTEND_EVENT_STREAMING_STARTING:
         g_obsStreamedTikLite = tiklite::isActiveObsServiceTikLite();
@@ -46,6 +51,9 @@ void handleFrontendEvent(enum obs_frontend_event event, void *)
             g_integration->setObsStarting(false);
             g_integration->setObsStreaming(true);
         }
+        if (g_obsStreamedTikLite) {
+            tiklite::ChatDockController::shared().onStreamingStarted();
+        }
         break;
     case OBS_FRONTEND_EVENT_STREAMING_STOPPING:
         if (g_integration) {
@@ -58,12 +66,14 @@ void handleFrontendEvent(enum obs_frontend_event event, void *)
             g_integration->setObsStarting(false);
             g_integration->setObsStreaming(false);
         }
+        tiklite::ChatDockController::shared().onStreamingStopped();
         if (g_obsStreamedTikLite || tiklite::isActiveObsServiceTikLite()) {
             tiklite::closeActiveBroadcastAsync();
         }
         g_obsStreamedTikLite = false;
         break;
     case OBS_FRONTEND_EVENT_EXIT:
+        tiklite::ChatDockController::shared().shutdown();
         tiklite::TaskPool::shared().beginShutdown();
         if (tiklite_has_live_session()) {
             tiklite::takeRpc(tiklite_close_broadcast_fast(3));
@@ -131,6 +141,7 @@ bool obs_module_load(void)
 
 void obs_module_unload(void)
 {
+    tiklite::ChatDockController::shared().shutdown();
     tiklite::TaskPool::shared().beginShutdown();
     obs_frontend_remove_event_callback(handleFrontendEvent, nullptr);
     if (g_integration && qApp) {

@@ -36,6 +36,10 @@ char *tiklite_get_version(void);
 char *tiklite_check_updates(void);
 char *tiklite_get_cached_update(void);
 char *tiklite_skip_update_version(const char *version);
+char *tiklite_chat_connect(const char *username);
+void tiklite_chat_disconnect(void);
+char *tiklite_chat_poll(void);
+bool tiklite_chat_is_active(void);
 
 #ifdef __cplusplus
 }

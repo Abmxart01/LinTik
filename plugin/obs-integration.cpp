@@ -1,5 +1,6 @@
 #include "obs-integration.hpp"
 #include "broadcast-dialog.hpp"
+#include "chat-dock.hpp"
 #include "event-bus.hpp"
 #include "obs-service.hpp"
 #include "stream-settings-view.hpp"
@@ -402,6 +403,13 @@ void ObsIntegration::bindSettingsDialog(QDialog *dialog)
             QTimer::singleShot(0, []() {
                 if (!TaskPool::shared().shuttingDown()) {
                     saveTikLiteAsObsService();
+                    ChatDockController::shared().syncForService(true, true);
+                }
+            });
+        } else {
+            QTimer::singleShot(50, []() {
+                if (!TaskPool::shared().shuttingDown()) {
+                    ChatDockController::shared().syncForService(isActiveObsServiceTikLite(), false);
                 }
             });
         }

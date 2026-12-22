@@ -11,7 +11,7 @@ Stream to TikTok Live directly from OBS Studio 33 without copying stream keys ma
 
 | Platform | Download |
 | --- | --- |
-| <img src="assets/windows.svg" width="15" height="15" alt="Windows" /> **Windows (64-bit)** | [TikLite-1.0.0-OBS33-Setup.exe](https://github.com/sergioregar/TikLite/releases/download/v1.0.0/TikLite-1.0.0-OBS33-Setup.exe) |
+| <img src="assets/windows.svg" width="15" height="15" alt="Windows" /> **Windows (64-bit)** | [TikLite-1.1.0-OBS33-Setup.exe](https://github.com/sergioregar/TikLite/releases/download/v1.1.0/TikLite-1.1.0-OBS33-Setup.exe) |
 | Linux | Coming soon |
 | macOS | Coming soon |
 
@@ -21,6 +21,8 @@ TikLite adds **TikTok Live** right inside **Settings > Stream > Service**. Sign 
 
 When you press **Start Streaming**, a simple window pops up where you can pick a saved preset, set your stream title, search for a game category, and toggle 18+ content. Once you go live, a **Live Monitor** button shows up under **Stop Streaming** in OBS Controls. Stopping the stream closes your TikTok Live room automatically, and if OBS crashes while live, TikLite closes the leftover room on the next launch.
 
+Selecting **TikTok Live** also adds a **TikTok Live Chat** dock on the right side of OBS to read incoming comments, gifts, likes, and viewer counts in real time. It connects automatically when you start streaming and resets back to its default view when you stop.
+
 ## Requirements
 
 Windows 64-bit, OBS Studio 33.0 or newer, and an account with approved [TikTok LIVE PC access](https://tiktok.com/falcon/live_g/live_access_pc_apply/result/index.html?id=GL6399433079641606942&lang=en-US).
@@ -28,7 +30,7 @@ Windows 64-bit, OBS Studio 33.0 or newer, and an account with approved [TikTok L
 ## Installation
 
 1. Close OBS Studio.
-2. Download and run [TikLite-1.0.0-OBS33-Setup.exe](https://github.com/sergioregar/TikLite/releases/download/v1.0.0/TikLite-1.0.0-OBS33-Setup.exe).
+2. Download and run [TikLite-1.1.0-OBS33-Setup.exe](https://github.com/sergioregar/TikLite/releases/download/v1.1.0/TikLite-1.1.0-OBS33-Setup.exe).
 3. Open OBS Studio, go to **Settings > Stream**, select **TikTok Live**, click **Connect Account**, and press **OK**.
 4. Press **Start Streaming** to enter your title and game category, then go live.
 

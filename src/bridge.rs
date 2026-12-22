@@ -1,4 +1,5 @@
 use crate::engine;
+use crate::live_chat;
 use crate::vault::{BroadcastDraft, BroadcastPreset};
 use serde::Serialize;
 use std::ffi::{CStr, CString};
@@ -300,4 +301,30 @@ pub extern "C" fn tiklite_skip_update_version(version: *const c_char) -> *mut c_
             Err(e) => reply_err(e),
         }
     })
+}
+
+#[no_mangle]
+pub extern "C" fn tiklite_chat_connect(username: *const c_char) -> *mut c_char {
+    safe_call(|| {
+        let user = unsafe { read_c_str(username) };
+        match live_chat::connect_chat(&user) {
+            Ok(()) => reply_ok(serde_json::json!({ "connecting": true })),
+            Err(e) => reply_err(e),
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn tiklite_chat_disconnect() {
+    let _ = catch_unwind(AssertUnwindSafe(live_chat::disconnect_chat));
+}
+
+#[no_mangle]
+pub extern "C" fn tiklite_chat_poll() -> *mut c_char {
+    safe_call(|| reply_ok(live_chat::poll_chat()))
+}
+
+#[no_mangle]
+pub extern "C" fn tiklite_chat_is_active() -> bool {
+    catch_unwind(AssertUnwindSafe(live_chat::is_chat_active)).unwrap_or(false)
 }
