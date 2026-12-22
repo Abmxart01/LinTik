@@ -1,0 +1,9 @@
+/target
+/build
+/.deps
+/dist
+/official
+config.json
+*.pdb
+*.user
+.vs/
