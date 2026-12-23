@@ -11,7 +11,7 @@ Stream to TikTok Live directly from OBS Studio 33 without copying stream keys ma
 
 | Platform | Download |
 | --- | --- |
-| <img src="assets/windows.svg" width="15" height="15" alt="Windows" /> **Windows (64-bit)** | [TikLite-1.1.0-OBS33-Setup.exe](https://github.com/sergioregar/TikLite/releases/download/v1.1.0/TikLite-1.1.0-OBS33-Setup.exe) |
+| <img src="assets/windows.svg" width="15" height="15" alt="Windows" /> **Windows (64-bit)** | [TikLite-1.1.0-OBS33-Setup.exe](https://github.com/sergioregar/TikLite/releases/download/v1.1.0/TikLite-1.1.0-OBS33-Setup.exe) (Installer) <br> [TikLite-1.1.0-OBS33-win64.zip](https://github.com/sergioregar/TikLite/releases/download/v1.1.0/TikLite-1.1.0-OBS33-win64.zip) (Portable / Manual) |
 | Linux | Coming soon |
 | macOS | Coming soon |
 
@@ -33,6 +33,8 @@ Windows 64-bit, OBS Studio 33.0 or newer, and an account with approved [TikTok L
 2. Download and run [TikLite-1.1.0-OBS33-Setup.exe](https://github.com/sergioregar/TikLite/releases/download/v1.1.0/TikLite-1.1.0-OBS33-Setup.exe).
 3. Open OBS Studio, go to **Settings > Stream**, select **TikTok Live**, click **Connect Account**, and press **OK**.
 4. Press **Start Streaming** to enter your title and game category, then go live.
+
+For **OBS Studio Portable**, download [TikLite-1.1.0-OBS33-win64.zip](https://github.com/sergioregar/TikLite/releases/download/v1.1.0/TikLite-1.1.0-OBS33-win64.zip) and extract the `tiklite` folder into `<OBS Portable>\config\obs-studio\plugins\`.
 
 ## License
 
