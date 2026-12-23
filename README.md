@@ -11,7 +11,7 @@ Stream to TikTok Live directly from OBS Studio 33 without copying stream keys ma
 
 | Platform | Download |
 | --- | --- |
-| <img src="assets/windows.svg" width="15" height="15" alt="Windows" /> **Windows (64-bit)** | [TikLite-1.1.0-OBS33-Setup.exe](https://github.com/sergioregar/TikLite/releases/download/v1.1.0/TikLite-1.1.0-OBS33-Setup.exe) (Installer) <br> [TikLite-1.1.0-OBS33-win64.zip](https://github.com/sergioregar/TikLite/releases/download/v1.1.0/TikLite-1.1.0-OBS33-win64.zip) (Portable / Manual) |
+| <img src="assets/windows.svg" width="15" height="15" alt="Windows" /> **Windows (64-bit)** | Installer: [TikLite-1.1.0-OBS33-Setup.exe](https://github.com/sergioregar/TikLite/releases/download/v1.1.0/TikLite-1.1.0-OBS33-Setup.exe) <br> Portable: [TikLite-1.1.0-OBS33-win64.zip](https://github.com/sergioregar/TikLite/releases/download/v1.1.0/TikLite-1.1.0-OBS33-win64.zip) |
 | Linux | Coming soon |
 | macOS | Coming soon |
 
