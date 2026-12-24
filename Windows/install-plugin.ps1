@@ -5,11 +5,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$RootDir = Split-Path -Parent $PSScriptRoot
-$DistDir = Join-Path $RootDir "dist\tiklite"
+$WinDir = $PSScriptRoot
+$DistDir = Join-Path $WinDir "dist\tiklite"
 
 if (-not (Test-Path (Join-Path $DistDir "bin\64bit\tiklite.dll"))) {
-    throw "Plugin not built yet. Run .\scripts\build.ps1 first."
+    throw "Plugin not built yet. Run .\Windows\build.ps1 first."
 }
 
 $InstallBase = if ($Target -eq "ProgramData") {

@@ -5,12 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "src/**"
-      - "plugin/**"
-      - "data/**"
-      - "Linux/build-linux.sh"
+      - "Linux/**"
       - ".github/workflows/build-linux.yml"
   pull_request:
     branches: [main]
@@ -44,8 +39,8 @@ jobs:
             ~/.cargo/registry/index/
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
-            target/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+            Linux/target/
+          key: ${{ runner.os }}-linux-cargo-${{ hashFiles('Linux/Cargo.lock') }}
 
       - name: Build, test, verify ABI, and package Ubuntu (.deb and .tar.gz)
         run: |
@@ -57,6 +52,6 @@ jobs:
         with:
           name: tiklite-ubuntu-linux
           path: |
-            Official-release/Linux/TikLite-*-ubuntu-*.deb
-            Official-release/Linux/TikLite-*-linux-x86_64.tar.gz
+            Official-Release/Linux/TikLite-*-ubuntu-*.deb
+            Official-Release/Linux/TikLite-*-linux-x86_64.tar.gz
           retention-days: 30

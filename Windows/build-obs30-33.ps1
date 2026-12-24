@@ -1,17 +1,18 @@
 $ErrorActionPreference = "Stop"
 
-$RootDir = Split-Path -Parent $PSScriptRoot
-$DepsDir = Join-Path $RootDir ".deps"
+$WinDir = $PSScriptRoot
+$RepoRoot = Split-Path -Parent $WinDir
+$DepsDir = Join-Path $RepoRoot ".deps"
 $Obs30Dir = Join-Path $DepsDir "obs-studio-30.0.0"
 $Qt30Dir = Join-Path $DepsDir "qt6-obs30"
-$BuildDir = Join-Path $RootDir "build-obs30"
-$DistDir = Join-Path $RootDir "dist\tiklite-obs30-33"
-$CargoToml = Join-Path $RootDir "Cargo.toml"
+$BuildDir = Join-Path $WinDir "build-obs30"
+$DistDir = Join-Path $WinDir "dist\tiklite-obs30-33"
+$CargoToml = Join-Path $WinDir "Cargo.toml"
 
 $versionMatch = Select-String -Path $CargoToml -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1
-$AppVersion = if ($versionMatch) { $versionMatch.Matches[0].Groups[1].Value } else { "1.1.0" }
+$AppVersion = if ($versionMatch) { $versionMatch.Matches[0].Groups[1].Value } else { "1.1.1" }
 
-Push-Location $RootDir
+Push-Location $WinDir
 try {
     # 1. Ensure OBS 30.0.0 headers + Qt6 (2023-11-03) SDK are present
     $Obs30Tar = Join-Path $DepsDir "obs-studio-30.0.0.tar.gz"
@@ -95,7 +96,7 @@ try {
     Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $BuildDir "tiklite.dll")
 
     Write-Host "[3/4] Compiling OBS 30-33 compatible plugin (tiklite.dll against OBS 30.0.0 + Qt 6.5.3)..."
-    $PluginSrc = Join-Path $RootDir "plugin"
+    $PluginSrc = Join-Path $WinDir "plugin"
     $Qt30Cmake = ($Qt30Dir -replace '\\', '/')
     $Obs30Cmake = ($Obs30Dir -replace '\\', '/')
     $Cmd = "`"$VcVars`" && `"$CmakeExe`" -S `"$PluginSrc`" -B `"$BuildDir`" -G Ninja -DCMAKE_MAKE_PROGRAM=`"$NinjaExe`" -DCMAKE_BUILD_TYPE=Release -DQT6_DIR=`"$Qt30Cmake`" -DOBS_HEADERS_DIR=`"$Obs30Cmake`" && `"$CmakeExe`" --build `"$BuildDir`""
@@ -109,7 +110,7 @@ try {
     $LocaleOut = Join-Path $DistDir "tiklite\data\locale"
     New-Item -ItemType Directory -Force -Path $BinOut, $LocaleOut | Out-Null
     Copy-Item -Force (Join-Path $BuildDir "tiklite.dll") (Join-Path $BinOut "tiklite.dll")
-    Copy-Item -Force (Join-Path $RootDir "data\locale\en-US.ini") (Join-Path $LocaleOut "en-US.ini")
+    Copy-Item -Force (Join-Path $WinDir "data\locale\en-US.ini") (Join-Path $LocaleOut "en-US.ini")
 
     @"
 TikLite v$AppVersion - Windows 64-bit (OBS Studio 30 - 33)
@@ -127,7 +128,7 @@ Installation:
 4. Open OBS Studio, go to Settings > Stream > Service > select "TikTok Live".
 "@ | Set-Content -Encoding UTF8 (Join-Path $DistDir "README-OBS30-33.txt")
 
-    $OfficialDir = Join-Path $RootDir "Official-release\Windows"
+    $OfficialDir = Join-Path $RepoRoot "Official-Release\Windows"
     New-Item -ItemType Directory -Force -Path $OfficialDir | Out-Null
     $ZipPath = Join-Path $OfficialDir "TikLite-$AppVersion-OBS30-33-Portable.zip"
     Remove-Item -Force -ErrorAction SilentlyContinue $ZipPath
@@ -147,12 +148,12 @@ Installation:
     }
     if (-not $Iscc) { throw "ISCC.exe not found; cannot build OBS 30-33 installer." }
 
-    $IssFile = Join-Path $PSScriptRoot "installer.iss"
+    $IssFile = Join-Path $WinDir "installer.iss"
     $StagePath = Join-Path $DistDir "tiklite"
     & $Iscc "/DMyAppVersion=$AppVersion" "/DObsTag=OBS30-33" "/DObsRangeLabel=OBS Studio 30-33" "/DObsMinMajor=30" "/DPluginStageDir=$StagePath" $IssFile
     if ($LASTEXITCODE -ne 0) { throw "ISCC failed for OBS 30-33 installer" }
 
-    $SetupDist = Join-Path $RootDir "dist\TikLite-$AppVersion-OBS30-33-Setup.exe"
+    $SetupDist = Join-Path $WinDir "dist\TikLite-$AppVersion-OBS30-33-Setup.exe"
     $SetupOfficial = Join-Path $OfficialDir "TikLite-$AppVersion-OBS30-33-Setup.exe"
     Copy-Item -Force $SetupDist $SetupOfficial
     Write-Host "OBS 30-33 Installer ready: $SetupOfficial ($((Get-Item $SetupOfficial).Length) bytes)"

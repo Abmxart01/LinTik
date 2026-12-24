@@ -102,13 +102,8 @@ UpdateDialog::UpdateDialog(const UpdateInfo &info, QWidget *parent)
     notesBox->setPlainText(shownNotes);
     root->addWidget(notesBox);
 
-#ifdef __linux__
-    auto *hint = new QLabel(
-        QStringLiteral("Close OBS Studio before installing the update."), this);
-#else
     auto *hint = new QLabel(
         QStringLiteral("Close OBS Studio before running the installer."), this);
-#endif
     hint->setWordWrap(true);
     root->addWidget(hint);
 

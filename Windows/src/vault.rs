@@ -185,55 +185,14 @@ mod win_dpapi {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
-mod win_dpapi {
-    use super::CRED_PREFIX_V2;
-
-    pub fn seal(secret: &str) -> Option<String> {
-        Some(secret.to_string())
-    }
-    pub fn unseal(stored: &str) -> Result<String, ()> {
-        // Reject Windows DPAPI ciphertext if a Windows profile.json was copied to Linux/macOS.
-        if stored.starts_with(CRED_PREFIX_V2) {
-            return Err(());
-        }
-        Ok(stored.to_string())
-    }
-}
-
 impl TikLiteProfile {
     pub fn default_storage_path() -> PathBuf {
-        #[cfg(target_os = "windows")]
-        {
-            if let Ok(appdata) = std::env::var("APPDATA") {
-                return PathBuf::from(appdata)
-                    .join("obs-studio")
-                    .join("plugin_config")
-                    .join("tiklite")
-                    .join("profile.json");
-            }
-        }
-        #[cfg(not(target_os = "windows"))]
-        {
-            if let Ok(xdg) = std::env::var("XDG_CONFIG_HOME") {
-                if !xdg.trim().is_empty() {
-                    return PathBuf::from(xdg)
-                        .join("obs-studio")
-                        .join("plugin_config")
-                        .join("tiklite")
-                        .join("profile.json");
-                }
-            }
-            if let Ok(home) = std::env::var("HOME") {
-                if !home.trim().is_empty() {
-                    return PathBuf::from(home)
-                        .join(".config")
-                        .join("obs-studio")
-                        .join("plugin_config")
-                        .join("tiklite")
-                        .join("profile.json");
-                }
-            }
+        if let Ok(appdata) = std::env::var("APPDATA") {
+            return PathBuf::from(appdata)
+                .join("obs-studio")
+                .join("plugin_config")
+                .join("tiklite")
+                .join("profile.json");
         }
         PathBuf::from("tiklite-profile.json")
     }
@@ -288,11 +247,6 @@ impl TikLiteProfile {
 
         {
             let mut file = File::create(&tmp_path)?;
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                let _ = file.set_permissions(fs::Permissions::from_mode(0o600));
-            }
             file.write_all(payload.as_bytes())?;
             let _ = file.sync_all();
         }

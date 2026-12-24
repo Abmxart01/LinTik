@@ -14,7 +14,7 @@
   #define ObsMinMajor 33
 #endif
 #ifndef PluginStageDir
-  #define PluginStageDir "..\dist\tiklite"
+  #define PluginStageDir "dist\tiklite"
 #endif
 
 #define MyAppName "TikLite - TikTok Live for OBS Studio"
@@ -51,7 +51,7 @@ Compression=lzma2/max
 SolidCompression=yes
 CloseApplications=yes
 RestartApplications=no
-OutputDir=..\dist
+OutputDir=dist
 OutputBaseFilename=TikLite-{#MyAppVersion}-{#ObsTag}-Setup
 UninstallDisplayName={#MyAppName}
 UninstallFilesDir={app}\uninstall

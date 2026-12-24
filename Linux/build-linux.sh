@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BUILD_DIR="${ROOT_DIR}/build-linux"
-DIST_DIR="${ROOT_DIR}/dist/linux"
-OFFICIAL_DIR="${ROOT_DIR}/Official-release/Linux"
+LINUX_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${LINUX_DIR}/.." && pwd)"
+BUILD_DIR="${LINUX_DIR}/build-linux"
+DIST_DIR="${LINUX_DIR}/dist"
+OFFICIAL_DIR="${REPO_ROOT}/Official-Release/Linux"
 DO_INSTALL=0
 
 for arg in "$@"; do
@@ -13,14 +14,14 @@ for arg in "$@"; do
         -h|--help)
             echo "Usage: $0 [--install]"
             echo "  Builds TikLite for Ubuntu/Linux (OBS Studio 30-33, x86_64),"
-            echo "  verifies ABI via dlopen, and creates .deb and .tar.gz packages in Official-release/Linux/."
+            echo "  verifies ABI via dlopen, and creates .deb and .tar.gz packages in Official-Release/Linux/."
             echo "  --install  Also installs tiklite.so into ~/.config/obs-studio/plugins/tiklite/"
             exit 0
             ;;
     esac
 done
 
-APP_VERSION="$(grep -E '^\s*version\s*=' "${ROOT_DIR}/Cargo.toml" | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')"
+APP_VERSION="$(grep -E '^\s*version\s*=' "${LINUX_DIR}/Cargo.toml" | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')"
 APP_VERSION="${APP_VERSION:-1.1.1}"
 ARCH="$(dpkg --print-architecture 2>/dev/null || echo amd64)"
 
@@ -46,7 +47,7 @@ if [ "${#missing[@]}" -gt 0 ]; then
     exit 1
 fi
 
-cd "${ROOT_DIR}"
+cd "${LINUX_DIR}"
 
 # 2. Run Rust unit tests and compile release staticlib
 echo "[1/4] Running Rust tests and building tiklite_engine v${APP_VERSION}..."
@@ -60,7 +61,7 @@ GENERATOR_ARGS=()
 if command -v ninja >/dev/null 2>&1; then
     GENERATOR_ARGS=(-G Ninja)
 fi
-cmake -S "${ROOT_DIR}/plugin" -B "${BUILD_DIR}" "${GENERATOR_ARGS[@]}" -DCMAKE_BUILD_TYPE=Release
+cmake -S "${LINUX_DIR}/plugin" -B "${BUILD_DIR}" "${GENERATOR_ARGS[@]}" -DCMAKE_BUILD_TYPE=Release
 cmake --build "${BUILD_DIR}" --parallel
 
 PLUGIN_SO="${BUILD_DIR}/tiklite.so"
@@ -112,15 +113,14 @@ gcc "${BUILD_DIR}/verify_abi.c" -ldl -o "${VERIFY_BIN}"
 "${VERIFY_BIN}" "${PLUGIN_SO}"
 
 # 5. Package universal .tar.gz and Ubuntu .deb
-echo "[4/4] Packaging .tar.gz and .deb in Official-release/Linux/..."
+echo "[4/4] Packaging .tar.gz and .deb in Official-Release/Linux/..."
 rm -rf "${DIST_DIR}"
 mkdir -p "${OFFICIAL_DIR}"
 
-# Universal tar.gz (works on Ubuntu, Mint, Pop!_OS, Fedora, Arch, Flatpak)
 TAR_STAGE="${DIST_DIR}/tar"
 mkdir -p "${TAR_STAGE}/tiklite/bin/64bit" "${TAR_STAGE}/tiklite/data/locale"
 cp "${PLUGIN_SO}" "${TAR_STAGE}/tiklite/bin/64bit/tiklite.so"
-cp "${ROOT_DIR}/data/locale/en-US.ini" "${TAR_STAGE}/tiklite/data/locale/en-US.ini"
+cp "${LINUX_DIR}/data/locale/en-US.ini" "${TAR_STAGE}/tiklite/data/locale/en-US.ini"
 cat <<EOF > "${TAR_STAGE}/README-LINUX.txt"
 TikLite v${APP_VERSION} - Linux x86_64 (OBS Studio 30-33)
 
@@ -141,14 +141,13 @@ TAR_OUT="${OFFICIAL_DIR}/TikLite-${APP_VERSION}-linux-x86_64.tar.gz"
 tar -czf "${TAR_OUT}" -C "${TAR_STAGE}" tiklite README-LINUX.txt
 echo "  Portable tar.gz: ${TAR_OUT} ($(stat -c%s "${TAR_OUT}") bytes)"
 
-# Ubuntu / Debian .deb package
 if command -v dpkg-deb >/dev/null 2>&1; then
     DEB_STAGE="${DIST_DIR}/deb"
     mkdir -p "${DEB_STAGE}/DEBIAN"
     mkdir -p "${DEB_STAGE}/usr/lib/x86_64-linux-gnu/obs-plugins"
     mkdir -p "${DEB_STAGE}/usr/share/obs/obs-plugins/tiklite/locale"
     cp "${PLUGIN_SO}" "${DEB_STAGE}/usr/lib/x86_64-linux-gnu/obs-plugins/tiklite.so"
-    cp "${ROOT_DIR}/data/locale/en-US.ini" "${DEB_STAGE}/usr/share/obs/obs-plugins/tiklite/locale/en-US.ini"
+    cp "${LINUX_DIR}/data/locale/en-US.ini" "${DEB_STAGE}/usr/share/obs/obs-plugins/tiklite/locale/en-US.ini"
     chmod 0644 "${DEB_STAGE}/usr/lib/x86_64-linux-gnu/obs-plugins/tiklite.so"
     chmod 0644 "${DEB_STAGE}/usr/share/obs/obs-plugins/tiklite/locale/en-US.ini"
 
@@ -178,7 +177,7 @@ if [ "${DO_INSTALL}" -eq 1 ]; then
     rm -rf "${USER_PLUGINS}"
     mkdir -p "${USER_PLUGINS}/bin/64bit" "${USER_PLUGINS}/data/locale"
     cp "${PLUGIN_SO}" "${USER_PLUGINS}/bin/64bit/tiklite.so"
-    cp "${ROOT_DIR}/data/locale/en-US.ini" "${USER_PLUGINS}/data/locale/en-US.ini"
+    cp "${LINUX_DIR}/data/locale/en-US.ini" "${USER_PLUGINS}/data/locale/en-US.ini"
     echo "Installed locally into: ${USER_PLUGINS}"
 
     FLATPAK_DIR="${HOME}/.var/app/com.obsproject.Studio/config/obs-studio/plugins"
@@ -186,7 +185,7 @@ if [ "${DO_INSTALL}" -eq 1 ]; then
         rm -rf "${FLATPAK_DIR}/tiklite"
         mkdir -p "${FLATPAK_DIR}/tiklite/bin/64bit" "${FLATPAK_DIR}/tiklite/data/locale"
         cp "${PLUGIN_SO}" "${FLATPAK_DIR}/tiklite/bin/64bit/tiklite.so"
-        cp "${ROOT_DIR}/data/locale/en-US.ini" "${FLATPAK_DIR}/tiklite/data/locale/en-US.ini"
+        cp "${LINUX_DIR}/data/locale/en-US.ini" "${FLATPAK_DIR}/tiklite/data/locale/en-US.ini"
         echo "Installed locally into Flatpak OBS: ${FLATPAK_DIR}/tiklite"
     fi
 fi

@@ -220,14 +220,7 @@ fn sleep_interruptible(dur: Duration, stop: &AtomicBool, gen: u64) -> bool {
     should_stop(stop, gen)
 }
 
-/// Installs the process-level rustls ring CryptoProvider on Linux/macOS so
-/// tungstenite's `rustls::ClientConfig::builder()` never panics when opening wss://.
-pub fn ensure_tls_provider() {
-    #[cfg(not(target_os = "windows"))]
-    {
-        let _ = rustls::crypto::ring::default_provider().install_default();
-    }
-}
+pub fn ensure_tls_provider() {}
 
 fn run_chat_worker(
     username: String,
@@ -631,12 +624,7 @@ fn run_ws_session(
         MaybeTlsStream::Plain(tcp) => {
             let _ = tcp.set_read_timeout(Some(READ_POLL_TIMEOUT));
         }
-        #[cfg(target_os = "windows")]
         MaybeTlsStream::NativeTls(tls) => {
-            let _ = tls.get_mut().set_read_timeout(Some(READ_POLL_TIMEOUT));
-        }
-        #[cfg(not(target_os = "windows"))]
-        MaybeTlsStream::Rustls(tls) => {
             let _ = tls.get_mut().set_read_timeout(Some(READ_POLL_TIMEOUT));
         }
         _ => {}
@@ -1113,13 +1101,5 @@ mod tests {
         assert_eq!(st.events[1].text, "Rose");
         assert_eq!(st.events[1].count, 5);
         assert_eq!(st.events[1].value, 5);
-    }
-
-    #[cfg(not(target_os = "windows"))]
-    #[test]
-    fn rustls_default_crypto_provider_is_installed_for_websocket_tls() {
-        ensure_tls_provider();
-        assert!(rustls::crypto::CryptoProvider::get_default().is_some());
-        let _ = rustls::ClientConfig::builder();
     }
 }

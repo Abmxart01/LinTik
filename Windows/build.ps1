@@ -1,16 +1,17 @@
 $ErrorActionPreference = "Stop"
 
-$RootDir = Split-Path -Parent $PSScriptRoot
-$BuildDir = Join-Path $RootDir "build"
-$DistDir = Join-Path $RootDir "dist\tiklite"
+$WinDir = $PSScriptRoot
+$RepoRoot = Split-Path -Parent $WinDir
+$BuildDir = Join-Path $WinDir "build"
+$DistDir = Join-Path $WinDir "dist\tiklite"
 
-Push-Location $RootDir
+Push-Location $WinDir
 try {
     # 1. Ensure OBS 33 + Qt6 SDK is ready
-    if (-not (Test-Path (Join-Path $RootDir ".deps\qt6\lib\cmake\Qt6\Qt6Config.cmake")) -or
-        -not (Test-Path (Join-Path $RootDir ".deps\obs-libs\obs.lib"))) {
+    if (-not (Test-Path (Join-Path $RepoRoot ".deps\qt6\lib\cmake\Qt6\Qt6Config.cmake")) -or
+        -not (Test-Path (Join-Path $RepoRoot ".deps\obs-libs\obs.lib"))) {
         Write-Host "SDK not found in .deps; running setup-sdk.ps1..."
-        & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "setup-sdk.ps1")
+        & powershell -ExecutionPolicy Bypass -File (Join-Path $WinDir "setup-sdk.ps1")
         if ($LASTEXITCODE -ne 0) { throw "setup-sdk.ps1 failed" }
     }
 
@@ -51,7 +52,7 @@ try {
     if (-not (Test-Path $NinjaExe)) { $NinjaExe = (Get-Command ninja -ErrorAction SilentlyContinue).Source }
 
     Write-Host "[2/3] Configuring and compiling OBS 33 plugin (tiklite.dll)..."
-    $PluginSrc = Join-Path $RootDir "plugin"
+    $PluginSrc = Join-Path $WinDir "plugin"
     $Cmd = "`"$VcVars`" && `"$CmakeExe`" -S `"$PluginSrc`" -B `"$BuildDir`" -G Ninja -DCMAKE_MAKE_PROGRAM=`"$NinjaExe`" -DCMAKE_BUILD_TYPE=Release && `"$CmakeExe`" --build `"$BuildDir`""
     & cmd.exe /c $Cmd
     if ($LASTEXITCODE -ne 0) { throw "CMake/Ninja build failed" }
@@ -62,7 +63,7 @@ try {
     $LocaleOut = Join-Path $DistDir "data\locale"
     New-Item -ItemType Directory -Force -Path $BinOut, $LocaleOut | Out-Null
     Copy-Item -Force (Join-Path $BuildDir "tiklite.dll") (Join-Path $BinOut "tiklite.dll")
-    Copy-Item -Force (Join-Path $RootDir "data\locale\en-US.ini") (Join-Path $LocaleOut "en-US.ini")
+    Copy-Item -Force (Join-Path $WinDir "data\locale\en-US.ini") (Join-Path $LocaleOut "en-US.ini")
 
     Write-Host "Build succeeded: $(Join-Path $BinOut 'tiklite.dll')"
 } finally {

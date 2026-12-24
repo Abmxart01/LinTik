@@ -124,24 +124,7 @@ fn parse_release_payload(
     let release_url = validate_release_url(&release.html_url)
         .unwrap_or_else(|| FALLBACK_RELEASES_URL.to_string());
 
-    // Pick the best release asset for the current OS, falling back to the release page.
-    #[cfg(target_os = "windows")]
-    let installer_url = release
-        .assets
-        .iter()
-        .find(|a| {
-            let lower = a.name.to_ascii_lowercase();
-            lower.ends_with(".exe") && lower.contains("setup")
-        })
-        .or_else(|| {
-            release
-                .assets
-                .iter()
-                .find(|a| a.name.to_ascii_lowercase().ends_with(".exe"))
-        })
-        .and_then(|a| validate_release_url(&a.browser_download_url));
-
-    #[cfg(target_os = "linux")]
+    // Prefer the Ubuntu/Debian .deb asset, then Linux .tar.gz, falling back to the release page.
     let installer_url = release
         .assets
         .iter()
@@ -153,9 +136,6 @@ fn parse_release_payload(
             })
         })
         .and_then(|a| validate_release_url(&a.browser_download_url));
-
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
-    let installer_url: Option<String> = None;
 
     let download_url = installer_url.unwrap_or_else(|| release_url.clone());
 
@@ -258,9 +238,6 @@ mod tests {
         assert!(info.has_update);
         assert!(!info.skipped);
         assert_eq!(info.latest_version, "1.0.1");
-        #[cfg(target_os = "windows")]
-        assert!(info.download_url.ends_with("TikLite-1.0.1-OBS33-Setup.exe"));
-        #[cfg(target_os = "linux")]
         assert!(info.download_url.ends_with("TikLite-1.0.1-ubuntu-x86_64.deb"));
         assert_eq!(info.notes, "Bug fixes and faster startup.");
 

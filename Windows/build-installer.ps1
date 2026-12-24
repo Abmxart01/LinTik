@@ -1,9 +1,10 @@
 $ErrorActionPreference = "Stop"
 
-$RootDir = Split-Path -Parent $PSScriptRoot
-$DistDll = Join-Path $RootDir "dist\tiklite\bin\64bit\tiklite.dll"
-$IssFile = Join-Path $PSScriptRoot "installer.iss"
-$CargoToml = Join-Path $RootDir "Cargo.toml"
+$WinDir = $PSScriptRoot
+$RepoRoot = Split-Path -Parent $WinDir
+$DistDll = Join-Path $WinDir "dist\tiklite\bin\64bit\tiklite.dll"
+$IssFile = Join-Path $WinDir "installer.iss"
+$CargoToml = Join-Path $WinDir "Cargo.toml"
 
 if (!(Test-Path $DistDll)) {
     throw "Missing built plugin at $DistDll. Run .\Windows\build.ps1 first."
@@ -13,7 +14,7 @@ $versionMatch = Select-String -Path $CargoToml -Pattern '^\s*version\s*=\s*"([^"
 $AppVersion = if ($versionMatch) { $versionMatch.Matches[0].Groups[1].Value } else { "1.0.0" }
 
 $IsccCandidates = @(
-    (Join-Path $RootDir ".deps\inno-setup\ISCC.exe"),
+    (Join-Path $RepoRoot ".deps\inno-setup\ISCC.exe"),
     "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
     "C:\Program Files\Inno Setup 6\ISCC.exe",
     "C:\Program Files\Inno Setup 7\ISCC.exe",
@@ -41,12 +42,12 @@ if ($LASTEXITCODE -ne 0) {
     throw "ISCC failed with exit code $LASTEXITCODE"
 }
 
-$SetupExe = Join-Path $RootDir "dist\TikLite-$AppVersion-OBS33-Setup.exe"
+$SetupExe = Join-Path $WinDir "dist\TikLite-$AppVersion-OBS33-Setup.exe"
 if (!(Test-Path $SetupExe)) {
     throw "Expected installer output not found: $SetupExe"
 }
 
-$OfficialDir = Join-Path $RootDir "Official-release\Windows"
+$OfficialDir = Join-Path $RepoRoot "Official-Release\Windows"
 New-Item -ItemType Directory -Path $OfficialDir -Force | Out-Null
 $OfficialExe = Join-Path $OfficialDir "TikLite-$AppVersion-OBS33-Setup.exe"
 Copy-Item $SetupExe $OfficialExe -Force
