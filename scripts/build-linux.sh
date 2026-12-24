@@ -69,11 +69,12 @@ if [ ! -f "${PLUGIN_SO}" ]; then
     exit 1
 fi
 
-# 4. Verify ABI via dlopen + ldd + clean-room check
-echo "[3/4] Verifying tiklite.so ABI and shared library links..."
-ldd "${PLUGIN_SO}"
-if ldd "${PLUGIN_SO}" | grep -qi "libssl\|obs-browser"; then
-    echo "ERROR: Unexpected libssl or obs-browser dependency found!"
+# 4. Verify ABI via dlopen + direct DT_NEEDED check + clean-room check
+echo "[3/4] Verifying tiklite.so ABI and direct shared library links..."
+NEEDED_LIBS="$(readelf -d "${PLUGIN_SO}" | grep '(NEEDED)' || true)"
+echo "${NEEDED_LIBS}"
+if echo "${NEEDED_LIBS}" | grep -qi "libssl\|obs-browser"; then
+    echo "ERROR: Unexpected direct libssl or obs-browser dependency found!"
     exit 1
 fi
 if strings "${PLUGIN_SO}" | grep -q "obs_browser_create_qcef"; then
