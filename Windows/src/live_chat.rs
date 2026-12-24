@@ -11,7 +11,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tungstenite::handshake::client::generate_key;
 use tungstenite::http::Request;
 use tungstenite::stream::MaybeTlsStream;
@@ -280,10 +280,22 @@ fn run_chat_worker_inner(
         return;
     }
 
-    // Always resolve the real TikTok room_id via TikTok's public web API.
-    // Newly started streams can take several seconds to flip from offline (4) to live (2),
-    // so retry cleanly up to ~40s before giving up.
-    let room_id = match resolve_room_id_with_retry(&username, &ttwid, stop, gen) {
+    // Always resolve the real TikTok room_id via TikTok's public web + webcast APIs.
+    // Wait briefly when our own stream just started so RTMP ingest flips the room live
+    // before the first api-live/user/room query (avoiding TikTok's 60s server-side cache).
+    let active_stream_id = crate::engine::live_session().map(|s| s.session_id);
+    if active_stream_id.is_some() && sleep_interruptible(Duration::from_secs(3), stop, gen) {
+        return;
+    }
+
+    let room_id = match resolve_room_id_with_retry(
+        &username,
+        &ttwid,
+        active_stream_id.as_deref(),
+        stop,
+        gen,
+        shared,
+    ) {
         Ok(id) => id,
         Err(e) => {
             if !should_stop(stop, gen) {
@@ -353,22 +365,42 @@ fn run_chat_worker_inner(
 fn resolve_room_id_with_retry(
     username: &str,
     ttwid: &str,
+    active_stream_id: Option<&str>,
     stop: &AtomicBool,
     gen: u64,
+    shared: &Arc<Mutex<ChatSharedState>>,
 ) -> Result<String, String> {
     let mut last_err = format!("@{username} is currently offline.");
-    for attempt in 1..=16 {
+    // TikTok's serverless.live.api can cache stale status=4 for up to ~60s after a previous stream,
+    // so retry cleanly for up to ~120s (40 x 3s) while the user's broadcast is still running.
+    const MAX_ATTEMPTS: u32 = 40;
+    for attempt in 1..=MAX_ATTEMPTS {
         if should_stop(stop, gen) {
             return Err("Cancelled".to_string());
         }
-        match resolve_room_id(username, ttwid) {
+        match resolve_room_id(username, ttwid, active_stream_id, attempt) {
             Ok(id) => return Ok(id),
             Err(err) => {
                 if err.contains("was not found") {
                     return Err(err);
                 }
                 last_err = err;
-                if attempt < 16 && sleep_interruptible(Duration::from_millis(2500), stop, gen) {
+                if attempt == 4 {
+                    push_event(
+                        shared,
+                        ChatEvent {
+                            kind: "system".to_string(),
+                            user: String::new(),
+                            handle: String::new(),
+                            text: "Waiting for TikTok live room to come online...".to_string(),
+                            count: 0,
+                            value: 0,
+                        },
+                    );
+                }
+                if attempt < MAX_ATTEMPTS
+                    && sleep_interruptible(Duration::from_millis(3000), stop, gen)
+                {
                     return Err("Cancelled".to_string());
                 }
             }
@@ -420,7 +452,12 @@ fn fetch_ttwid(stop: &AtomicBool, gen: u64) -> Result<String, String> {
     Err("Could not initialize TikTok session cookie (ttwid).".to_string())
 }
 
-fn resolve_room_id(username: &str, ttwid: &str) -> Result<String, String> {
+fn resolve_room_id(
+    username: &str,
+    ttwid: &str,
+    active_stream_id: Option<&str>,
+    attempt: u32,
+) -> Result<String, String> {
     if username.len() >= 15 && username.chars().all(|c| c.is_ascii_digit()) {
         return Ok(username.to_string());
     }
@@ -429,6 +466,14 @@ fn resolve_room_id(username: &str, ttwid: &str) -> Result<String, String> {
         .timeout(Duration::from_secs(10))
         .build()
         .map_err(|e| format!("HTTP client error: {e}"))?;
+
+    let source_types = ["54", "49", "1"];
+    let source_type = source_types[((attempt.saturating_sub(1)) as usize) % source_types.len()];
+    let ts_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0)
+        .to_string();
 
     let mut api_url = Url::parse("https://www.tiktok.com/api-live/user/room")
         .map_err(|e| format!("URL error: {e}"))?;
@@ -439,23 +484,31 @@ fn resolve_room_id(username: &str, ttwid: &str) -> Result<String, String> {
         .append_pair("device_platform", "web_pc")
         .append_pair("app_language", "en")
         .append_pair("browser_language", "en-US")
-        .append_pair("region", "US")
         .append_pair("user_is_login", "false")
         .append_pair("uniqueId", username)
-        .append_pair("sourceType", "54");
+        .append_pair("sourceType", source_type)
+        .append_pair("_t", &ts_ms);
 
     let cookie_val = format!("ttwid={ttwid}");
     if let Ok(resp) = client
         .get(api_url)
         .header(USER_AGENT, WEB_UA)
         .header(REFERER, "https://www.tiktok.com/")
+        .header("Cache-Control", "no-cache")
+        .header("Pragma", "no-cache")
         .header(COOKIE, &cookie_val)
         .send()
     {
         let status = resp.status().as_u16();
         if let Ok(body) = resp.text() {
-            match parse_room_id_json(username, status, &body) {
+            match parse_room_id_json(username, status, &body, active_stream_id) {
                 Ok(room_id) => return Ok(room_id),
+                Err(RoomLookupError::CheckAlive(candidate_room_id)) => {
+                    if check_room_alive(&client, &cookie_val, &candidate_room_id) {
+                        return Ok(candidate_room_id);
+                    }
+                    return Err(format!("@{username} is currently offline."));
+                }
                 Err(RoomLookupError::Definitive(msg)) => return Err(msg),
                 Err(RoomLookupError::RetryHtml) => {}
             }
@@ -482,7 +535,59 @@ fn resolve_room_id(username: &str, ttwid: &str) -> Result<String, String> {
     Err(format!("@{username} does not appear to be live right now."))
 }
 
+fn check_room_alive(client: &Client, cookie_val: &str, room_id: &str) -> bool {
+    let url = format!(
+        "https://webcast.tiktok.com/webcast/room/check_alive/?aid=1988&room_ids={room_id}"
+    );
+    let Ok(resp) = client
+        .get(&url)
+        .header(USER_AGENT, WEB_UA)
+        .header(REFERER, "https://www.tiktok.com/")
+        .header("Cache-Control", "no-cache")
+        .header(COOKIE, cookie_val)
+        .send()
+    else {
+        return false;
+    };
+    if !resp.status().is_success() {
+        return false;
+    }
+    let Ok(body) = resp.text() else {
+        return false;
+    };
+    parse_check_alive_json(&body, room_id)
+}
+
+fn parse_check_alive_json(body: &str, room_id: &str) -> bool {
+    let Ok(val) = serde_json::from_str::<Value>(body) else {
+        return false;
+    };
+    let Some(items) = val.get("data").and_then(Value::as_array) else {
+        return false;
+    };
+    for item in items {
+        let alive = item.get("alive").and_then(Value::as_bool).unwrap_or(false);
+        if !alive {
+            continue;
+        }
+        let id_str = item
+            .get("room_id_str")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let id_num = item
+            .get("room_id")
+            .and_then(Value::as_i64)
+            .map(|n| n.to_string())
+            .unwrap_or_default();
+        if id_str == room_id || id_num == room_id {
+            return true;
+        }
+    }
+    false
+}
+
 enum RoomLookupError {
+    CheckAlive(String),
     Definitive(String),
     RetryHtml,
 }
@@ -491,6 +596,7 @@ fn parse_room_id_json(
     username: &str,
     http_status: u16,
     body: &str,
+    active_stream_id: Option<&str>,
 ) -> Result<String, RoomLookupError> {
     if http_status == 403 || http_status == 429 || body.trim().is_empty() {
         return Err(RoomLookupError::RetryHtml);
@@ -520,18 +626,30 @@ fn parse_room_id_json(
         )));
     }
 
-    let live_status = val
+    let live_room_status = val
         .pointer("/data/liveRoom/status")
-        .or_else(|| val.pointer("/data/user/status"))
         .and_then(Value::as_i64)
         .unwrap_or(0);
-    if live_status != 2 {
-        return Err(RoomLookupError::Definitive(format!(
-            "@{username} is currently offline."
-        )));
+    let user_status = val
+        .pointer("/data/user/status")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let stream_id = val
+        .pointer("/data/liveRoom/streamId")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .trim();
+
+    let stream_matches = active_stream_id
+        .map(|s| !s.is_empty() && s == stream_id)
+        .unwrap_or(false);
+
+    if live_room_status == 2 || user_status == 2 || stream_matches {
+        return Ok(room_id.to_string());
     }
 
-    Ok(room_id.to_string())
+    // Status appears stale/offline in api-live/user/room; verify directly against webcast check_alive.
+    Err(RoomLookupError::CheckAlive(room_id.to_string()))
 }
 
 fn extract_room_id_from_html(html: &str) -> Option<String> {
@@ -1101,5 +1219,29 @@ mod tests {
         assert_eq!(st.events[1].text, "Rose");
         assert_eq!(st.events[1].count, 5);
         assert_eq!(st.events[1].value, 5);
+    }
+
+    #[test]
+    fn resolves_live_room_via_status_stream_id_and_check_alive() {
+        let stale_matching = r#"{"statusCode":0,"data":{"user":{"roomId":"7722898559809014548","status":4},"liveRoom":{"status":4,"streamId":"1561822173167878236"}}}"#;
+        assert_eq!(
+            parse_room_id_json("gixs007", 200, stale_matching, Some("1561822173167878236")).ok(),
+            Some("7722898559809014548".to_string())
+        );
+        assert!(matches!(
+            parse_room_id_json("gixs007", 200, stale_matching, Some("other_stream")),
+            Err(RoomLookupError::CheckAlive(ref id)) if id == "7722898559809014548"
+        ));
+
+        let user_live_only = r#"{"statusCode":0,"data":{"user":{"roomId":"7722898559809014548","status":2},"liveRoom":{"status":0,"streamId":""}}}"#;
+        assert_eq!(
+            parse_room_id_json("gixs007", 200, user_live_only, None).ok(),
+            Some("7722898559809014548".to_string())
+        );
+
+        let alive_json = r#"{"data":[{"alive":true,"room_id":7722898559809014548,"room_id_str":"7722898559809014548"}],"status_code":0}"#;
+        assert!(parse_check_alive_json(alive_json, "7722898559809014548"));
+        let dead_json = r#"{"data":[{"alive":false,"room_id":7722898559809014548,"room_id_str":"7722898559809014548"}],"status_code":0}"#;
+        assert!(!parse_check_alive_json(dead_json, "7722898559809014548"));
     }
 }
