@@ -2,7 +2,7 @@
 ; Installs directly to C:\ProgramData\obs-studio\plugins\tiklite\
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.1.0"
+  #define MyAppVersion "1.1.1"
 #endif
 #ifndef ObsTag
   #define ObsTag "OBS33"
