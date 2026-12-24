@@ -4,6 +4,18 @@
 #ifndef MyAppVersion
   #define MyAppVersion "1.1.0"
 #endif
+#ifndef ObsTag
+  #define ObsTag "OBS33"
+#endif
+#ifndef ObsRangeLabel
+  #define ObsRangeLabel "OBS Studio 33"
+#endif
+#ifndef ObsMinMajor
+  #define ObsMinMajor 33
+#endif
+#ifndef PluginStageDir
+  #define PluginStageDir "..\dist\tiklite"
+#endif
 
 #define MyAppName "TikLite - TikTok Live for OBS Studio"
 #define MyAppShortName "TikLite"
@@ -16,7 +28,7 @@ AppMutex=TikLiteSetupSingleInstanceMutex
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 VersionInfoVersion={#MyAppVersion}.0
-AppVerName={#MyAppShortName} {#MyAppVersion} (OBS Studio 33)
+AppVerName={#MyAppShortName} {#MyAppVersion} ({#ObsRangeLabel})
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
@@ -40,7 +52,7 @@ SolidCompression=yes
 CloseApplications=yes
 RestartApplications=no
 OutputDir=..\dist
-OutputBaseFilename=TikLite-{#MyAppVersion}-OBS33-Setup
+OutputBaseFilename=TikLite-{#MyAppVersion}-{#ObsTag}-Setup
 UninstallDisplayName={#MyAppName}
 UninstallFilesDir={app}\uninstall
 
@@ -48,18 +60,18 @@ UninstallFilesDir={app}\uninstall
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
-WelcomeLabel1=Install TikLite for OBS Studio 33
+WelcomeLabel1=Install TikLite for {#ObsRangeLabel}
 WelcomeLabel2=This will automatically install the TikLite plugin into OBS Studio.%n%nPlease close OBS Studio before continuing.
 FinishedHeadingLabel=TikLite Installed!
-FinishedLabel=TikLite has been installed into OBS Studio.%n%nHow to use:%n1. Open OBS Studio 33%n2. Go to Settings -> Stream -> Service -> select "TikTok Live"%n3. Click "Connect Account" and press OK%n4. Press "Start Streaming" to go live on TikTok!
+FinishedLabel=TikLite has been installed into OBS Studio.%n%nHow to use:%n1. Open {#ObsRangeLabel}%n2. Go to Settings -> Stream -> Service -> select "TikTok Live"%n3. Click "Connect Account" and press OK%n4. Press "Start Streaming" to go live on TikTok!
 
 [InstallDelete]
 ; Remove any per-user duplicate copy so OBS Studio never loads the plugin twice
 Type: filesandordirs; Name: "{userappdata}\obs-studio\plugins\tiklite"
 
 [Files]
-Source: "..\dist\tiklite\bin\64bit\tiklite.dll"; DestDir: "{app}\bin\64bit"; Flags: ignoreversion
-Source: "..\dist\tiklite\data\locale\en-US.ini"; DestDir: "{app}\data\locale"; Flags: ignoreversion
+Source: "{#PluginStageDir}\bin\64bit\tiklite.dll"; DestDir: "{app}\bin\64bit"; Flags: ignoreversion
+Source: "{#PluginStageDir}\data\locale\en-US.ini"; DestDir: "{app}\data\locale"; Flags: ignoreversion
 
 [Code]
 function IsObsRunning(): Boolean;
@@ -163,17 +175,17 @@ begin
     end;
   end;
 
-  // Warn if installed OBS Studio is older than 33.0 (ABI mismatch)
+  // Warn if installed OBS Studio is older than target minimum major version (ABI mismatch)
   ObsExe := FindInstalledObsExe();
   if (ObsExe <> '') and GetVersionNumbers(ObsExe, MS, LS) then
   begin
     Major := MS shr 16;
     Minor := MS and $FFFF;
-    if Major < 33 then
+    if Major < {#ObsMinMajor} then
     begin
       Resp := MsgBox(
         'OBS Studio ' + IntToStr(Major) + '.' + IntToStr(Minor) + ' was detected, ' +
-        'but this build of TikLite is compiled for OBS Studio 33.0 or newer.' + #13#10 + #13#10 +
+        'but this build of TikLite requires OBS Studio {#ObsMinMajor}.0 or newer.' + #13#10 + #13#10 +
         'TikLite may fail to load on older OBS versions. Continue installing anyway?',
         mbInformation, MB_YESNO);
       if Resp = IDNO then

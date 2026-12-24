@@ -39,10 +39,15 @@ set_target_properties(tiklite PROPERTIES
     OUTPUT_NAME "tiklite"
 )
 
+set(OBS_FRONTEND_INCLUDE_DIR "${OBS_HEADERS_DIR}/frontend/api")
+if(NOT EXISTS "${OBS_FRONTEND_INCLUDE_DIR}/obs-frontend-api.h")
+    set(OBS_FRONTEND_INCLUDE_DIR "${OBS_HEADERS_DIR}/UI/obs-frontend-api")
+endif()
+
 target_include_directories(tiklite PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${OBS_HEADERS_DIR}/libobs"
-    "${OBS_HEADERS_DIR}/frontend/api"
+    "${OBS_FRONTEND_INCLUDE_DIR}"
 )
 
 target_link_libraries(tiklite PRIVATE
@@ -66,4 +71,7 @@ target_link_libraries(tiklite PRIVATE
 
 if(MSVC)
     target_compile_options(tiklite PRIVATE /W3 /utf-8 /EHsc)
+    if(Qt6_VERSION VERSION_LESS "6.6.0")
+        target_compile_options(tiklite PRIVATE "/FI${CMAKE_CURRENT_SOURCE_DIR}/msvc-qt65-compat.hpp")
+    endif()
 endif()
