@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="${ROOT_DIR}/build-linux"
 DIST_DIR="${ROOT_DIR}/dist/linux"
-OFFICIAL_DIR="${ROOT_DIR}/official"
+OFFICIAL_DIR="${ROOT_DIR}/Official-release/Linux"
 DO_INSTALL=0
 
 for arg in "$@"; do
@@ -13,7 +13,7 @@ for arg in "$@"; do
         -h|--help)
             echo "Usage: $0 [--install]"
             echo "  Builds TikLite for Ubuntu/Linux (OBS Studio 30-33, x86_64),"
-            echo "  verifies ABI via dlopen, and creates .deb and .tar.gz packages in official/."
+            echo "  verifies ABI via dlopen, and creates .deb and .tar.gz packages in Official-release/Linux/."
             echo "  --install  Also installs tiklite.so into ~/.config/obs-studio/plugins/tiklite/"
             exit 0
             ;;
@@ -112,7 +112,7 @@ gcc "${BUILD_DIR}/verify_abi.c" -ldl -o "${VERIFY_BIN}"
 "${VERIFY_BIN}" "${PLUGIN_SO}"
 
 # 5. Package universal .tar.gz and Ubuntu .deb
-echo "[4/4] Packaging .tar.gz and .deb in official/..."
+echo "[4/4] Packaging .tar.gz and .deb in Official-release/Linux/..."
 rm -rf "${DIST_DIR}"
 mkdir -p "${OFFICIAL_DIR}"
 

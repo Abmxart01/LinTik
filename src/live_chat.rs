@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::VecDeque;
 use std::io::{ErrorKind, Read};
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
@@ -219,36 +220,81 @@ fn sleep_interruptible(dur: Duration, stop: &AtomicBool, gen: u64) -> bool {
     should_stop(stop, gen)
 }
 
+/// Installs the process-level rustls ring CryptoProvider on Linux/macOS so
+/// tungstenite's `rustls::ClientConfig::builder()` never panics when opening wss://.
+pub fn ensure_tls_provider() {
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    }
+}
+
 fn run_chat_worker(
     username: String,
     gen: u64,
     stop: Arc<AtomicBool>,
     shared: Arc<Mutex<ChatSharedState>>,
 ) {
-    let ttwid = match fetch_ttwid(&stop, gen) {
+    struct WorkerStopGuard {
+        stop: Arc<AtomicBool>,
+    }
+    impl Drop for WorkerStopGuard {
+        fn drop(&mut self) {
+            self.stop.store(true, Ordering::SeqCst);
+        }
+    }
+
+    let _guard = WorkerStopGuard {
+        stop: Arc::clone(&stop),
+    };
+    ensure_tls_provider();
+
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        run_chat_worker_inner(username, gen, &stop, &shared);
+    }));
+
+    if let Err(payload) = res {
+        if !should_stop(&stop, gen) {
+            let detail = if let Some(s) = payload.downcast_ref::<&str>() {
+                (*s).to_string()
+            } else if let Some(s) = payload.downcast_ref::<String>() {
+                s.clone()
+            } else {
+                "Unexpected internal chat worker error.".to_string()
+            };
+            set_status(&shared, "error", Some(format!("Chat error: {detail}")));
+        }
+    }
+}
+
+fn run_chat_worker_inner(
+    username: String,
+    gen: u64,
+    stop: &Arc<AtomicBool>,
+    shared: &Arc<Mutex<ChatSharedState>>,
+) {
+    let ttwid = match fetch_ttwid(stop, gen) {
         Ok(t) => t,
         Err(e) => {
-            if !should_stop(&stop, gen) {
-                set_status(&shared, "error", Some(e));
-                stop.store(true, Ordering::SeqCst);
+            if !should_stop(stop, gen) {
+                set_status(shared, "error", Some(e));
             }
             return;
         }
     };
 
-    if should_stop(&stop, gen) {
+    if should_stop(stop, gen) {
         return;
     }
 
     // Always resolve the real TikTok room_id via TikTok's public web API.
     // Newly started streams can take several seconds to flip from offline (4) to live (2),
     // so retry cleanly up to ~40s before giving up.
-    let room_id = match resolve_room_id_with_retry(&username, &ttwid, &stop, gen) {
+    let room_id = match resolve_room_id_with_retry(&username, &ttwid, stop, gen) {
         Ok(id) => id,
         Err(e) => {
-            if !should_stop(&stop, gen) {
-                set_status(&shared, "error", Some(e));
-                stop.store(true, Ordering::SeqCst);
+            if !should_stop(stop, gen) {
+                set_status(shared, "error", Some(e));
             }
             return;
         }
@@ -262,14 +308,14 @@ fn run_chat_worker(
     let mut current_ttwid = ttwid;
     let mut attempt: u32 = 0;
 
-    while !should_stop(&stop, gen) {
+    while !should_stop(stop, gen) {
         let host = WS_HOSTS[(attempt as usize) % WS_HOSTS.len()];
         let started = Instant::now();
-        match run_ws_session(host, &room_id, &current_ttwid, &stop, gen, &shared) {
+        match run_ws_session(host, &room_id, &current_ttwid, stop, gen, shared) {
             Ok(WsOutcome::Stopped) => break,
             Ok(WsOutcome::StreamEnded) => {
                 push_event(
-                    &shared,
+                    shared,
                     ChatEvent {
                         kind: "system".to_string(),
                         user: String::new(),
@@ -279,11 +325,11 @@ fn run_chat_worker(
                         value: 0,
                     },
                 );
-                set_status(&shared, "ended", None);
+                set_status(shared, "ended", None);
                 break;
             }
             Err(err) => {
-                if should_stop(&stop, gen) {
+                if should_stop(stop, gen) {
                     break;
                 }
                 if started.elapsed() >= Duration::from_secs(30) {
@@ -291,26 +337,24 @@ fn run_chat_worker(
                 }
                 attempt += 1;
                 if attempt > MAX_RECONNECTS {
-                    set_status(&shared, "error", Some(err));
+                    set_status(shared, "error", Some(err));
                     break;
                 }
                 set_status(
-                    &shared,
+                    shared,
                     "reconnecting",
                     Some(format!("Reconnecting ({attempt}/{MAX_RECONNECTS})...")),
                 );
                 let backoff = Duration::from_secs((1u64 << attempt.min(3)).min(10));
-                if sleep_interruptible(backoff, &stop, gen) {
+                if sleep_interruptible(backoff, stop, gen) {
                     break;
                 }
-                if let Ok(fresh) = fetch_ttwid(&stop, gen) {
+                if let Ok(fresh) = fetch_ttwid(stop, gen) {
                     current_ttwid = fresh;
                 }
             }
         }
     }
-
-    stop.store(true, Ordering::SeqCst);
 }
 
 fn resolve_room_id_with_retry(
@@ -356,16 +400,18 @@ fn fetch_ttwid(stop: &AtomicBool, gen: u64) -> Result<String, String> {
         if should_stop(stop, gen) {
             return Err("Cancelled".to_string());
         }
+        // /live reliably issues Set-Cookie: ttwid on the first request; keep / as fallback.
         let target = if attempt % 2 == 1 {
-            "https://www.tiktok.com/"
-        } else {
             "https://www.tiktok.com/live"
+        } else {
+            "https://www.tiktok.com/"
         };
         if let Ok(resp) = client.get(target).header(USER_AGENT, WEB_UA).send() {
             for val in resp.headers().get_all("set-cookie") {
                 if let Ok(s) = val.to_str() {
-                    if let Some(rest) = s.strip_prefix("ttwid=") {
-                        if let Some(tok) = rest.split(';').next() {
+                    let trimmed = s.trim();
+                    if trimmed.len() > 6 && trimmed[..6].eq_ignore_ascii_case("ttwid=") {
+                        if let Some(tok) = trimmed[6..].split(';').next() {
                             if !tok.is_empty() {
                                 return Ok(tok.to_string());
                             }
@@ -558,6 +604,7 @@ fn run_ws_session(
     gen: u64,
     shared: &Arc<Mutex<ChatSharedState>>,
 ) -> Result<WsOutcome, String> {
+    ensure_tls_provider();
     let ws_url = build_ws_url(host, room_id)?;
 
     let req = Request::builder()
@@ -1066,5 +1113,13 @@ mod tests {
         assert_eq!(st.events[1].text, "Rose");
         assert_eq!(st.events[1].count, 5);
         assert_eq!(st.events[1].value, 5);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    #[test]
+    fn rustls_default_crypto_provider_is_installed_for_websocket_tls() {
+        ensure_tls_provider();
+        assert!(rustls::crypto::CryptoProvider::get_default().is_some());
+        let _ = rustls::ClientConfig::builder();
     }
 }

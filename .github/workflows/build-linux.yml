@@ -10,7 +10,7 @@ on:
       - "src/**"
       - "plugin/**"
       - "data/**"
-      - "scripts/build-linux.sh"
+      - "Linux/build-linux.sh"
       - ".github/workflows/build-linux.yml"
   pull_request:
     branches: [main]
@@ -49,14 +49,14 @@ jobs:
 
       - name: Build, test, verify ABI, and package Ubuntu (.deb and .tar.gz)
         run: |
-          chmod +x scripts/build-linux.sh
-          ./scripts/build-linux.sh
+          chmod +x Linux/build-linux.sh
+          ./Linux/build-linux.sh
 
       - name: Upload Ubuntu Linux packages
         uses: actions/upload-artifact@v4
         with:
           name: tiklite-ubuntu-linux
           path: |
-            official/TikLite-*-ubuntu-*.deb
-            official/TikLite-*-linux-x86_64.tar.gz
+            Official-release/Linux/TikLite-*-ubuntu-*.deb
+            Official-release/Linux/TikLite-*-linux-x86_64.tar.gz
           retention-days: 30

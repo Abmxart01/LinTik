@@ -1277,6 +1277,7 @@ dependencies = [
  "open",
  "rand 0.8.8",
  "reqwest",
+ "rustls",
  "serde",
  "serde_json",
  "sha2",

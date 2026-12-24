@@ -6,7 +6,7 @@ $IssFile = Join-Path $PSScriptRoot "installer.iss"
 $CargoToml = Join-Path $RootDir "Cargo.toml"
 
 if (!(Test-Path $DistDll)) {
-    throw "Missing built plugin at $DistDll. Run .\scripts\build.ps1 first."
+    throw "Missing built plugin at $DistDll. Run .\Windows\build.ps1 first."
 }
 
 $versionMatch = Select-String -Path $CargoToml -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1
@@ -46,7 +46,7 @@ if (!(Test-Path $SetupExe)) {
     throw "Expected installer output not found: $SetupExe"
 }
 
-$OfficialDir = Join-Path $RootDir "official"
+$OfficialDir = Join-Path $RootDir "Official-release\Windows"
 New-Item -ItemType Directory -Path $OfficialDir -Force | Out-Null
 $OfficialExe = Join-Path $OfficialDir "TikLite-$AppVersion-OBS33-Setup.exe"
 Copy-Item $SetupExe $OfficialExe -Force

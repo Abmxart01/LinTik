@@ -73,6 +73,7 @@ pub extern "C" fn tiklite_free_str(ptr: *mut c_char) {
 #[no_mangle]
 pub extern "C" fn tiklite_init(profile_path: *const c_char) -> *mut c_char {
     safe_call(|| {
+        live_chat::ensure_tls_provider();
         let p = unsafe { read_c_str(profile_path) };
         let path = if p.is_empty() {
             crate::vault::TikLiteProfile::default_storage_path()

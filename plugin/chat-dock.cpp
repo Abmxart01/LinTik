@@ -7,6 +7,7 @@
 #include <obs-frontend-api.h>
 #include <obs-module.h>
 
+#include <QApplication>
 #include <QCheckBox>
 #include <QDockWidget>
 #include <QHBoxLayout>
@@ -14,6 +15,7 @@
 #include <QJsonObject>
 #include <QLabel>
 #include <QMainWindow>
+#include <QMetaObject>
 #include <QScrollBar>
 #include <QTextBrowser>
 #include <QTime>
@@ -291,8 +293,11 @@ void ChatDockWidget::onStreamingStopped()
 void ChatDockWidget::beginChatConnection(const QString &handle)
 {
     QByteArray u = handle.toUtf8();
+    blog(LOG_INFO, "[tiklite] Connecting live chat for @%s...", u.constData());
     auto res = takeRpc(tiklite_chat_connect(u.constData()));
     if (!res.ok) {
+        blog(LOG_WARNING, "[tiklite] Live chat connect failed: %s",
+             res.error.toUtf8().constData());
         statusLabel_->setText(QStringLiteral("Error"));
         appendSystemLine(res.error);
         return;
@@ -428,6 +433,7 @@ void ChatDockWidget::onPollTick()
         } else if (status == QStringLiteral("error")) {
             statusLabel_->setText(QStringLiteral("Error"));
             if (!err.isEmpty()) {
+                blog(LOG_WARNING, "[tiklite] Live chat error: %s", err.toUtf8().constData());
                 appendSystemLine(err);
             }
         } else {
@@ -438,6 +444,14 @@ void ChatDockWidget::onPollTick()
     if (!stillActive && active_) {
         active_ = false;
         pollTimer_->stop();
+        if (lastStatus_ == QStringLiteral("connecting") ||
+            lastStatus_ == QStringLiteral("reconnecting")) {
+            statusLabel_->setText(QStringLiteral("Error"));
+            const QString msg = lastError_.isEmpty()
+                                    ? QStringLiteral("Live chat connection closed unexpectedly.")
+                                    : lastError_;
+            appendSystemLine(msg);
+        }
     }
 }
 
@@ -503,16 +517,35 @@ void ChatDockController::syncForService(bool isTikLiteActive, bool reveal)
 
 void ChatDockController::onStreamingStarted()
 {
-    if (view_) {
-        view_->onStreamingStarted();
-    }
+    if (!qApp)
+        return;
+    QMetaObject::invokeMethod(
+        qApp,
+        [this]() {
+            if (shutdownStarted_)
+                return;
+            if (!view_ && isActiveObsServiceTikLite()) {
+                syncForService(true, true);
+            }
+            if (view_) {
+                view_->onStreamingStarted();
+            }
+        },
+        Qt::AutoConnection);
 }
 
 void ChatDockController::onStreamingStopped()
 {
-    if (view_) {
-        view_->onStreamingStopped();
-    }
+    if (!qApp)
+        return;
+    QMetaObject::invokeMethod(
+        qApp,
+        [this]() {
+            if (view_) {
+                view_->onStreamingStopped();
+            }
+        },
+        Qt::AutoConnection);
 }
 
 void ChatDockController::removeDock()

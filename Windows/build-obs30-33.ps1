@@ -127,7 +127,7 @@ Installation:
 4. Open OBS Studio, go to Settings > Stream > Service > select "TikTok Live".
 "@ | Set-Content -Encoding UTF8 (Join-Path $DistDir "README-OBS30-33.txt")
 
-    $OfficialDir = Join-Path $RootDir "official"
+    $OfficialDir = Join-Path $RootDir "Official-release\Windows"
     New-Item -ItemType Directory -Force -Path $OfficialDir | Out-Null
     $ZipPath = Join-Path $OfficialDir "TikLite-$AppVersion-OBS30-33-Portable.zip"
     Remove-Item -Force -ErrorAction SilentlyContinue $ZipPath

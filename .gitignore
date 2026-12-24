@@ -5,6 +5,7 @@
 /.deps
 /dist
 /official
+/Official-release
 config.json
 *.pdb
 *.user
