@@ -584,7 +584,12 @@ fn run_ws_session(
         MaybeTlsStream::Plain(tcp) => {
             let _ = tcp.set_read_timeout(Some(READ_POLL_TIMEOUT));
         }
+        #[cfg(target_os = "windows")]
         MaybeTlsStream::NativeTls(tls) => {
+            let _ = tls.get_mut().set_read_timeout(Some(READ_POLL_TIMEOUT));
+        }
+        #[cfg(not(target_os = "windows"))]
+        MaybeTlsStream::Rustls(tls) => {
             let _ = tls.get_mut().set_read_timeout(Some(READ_POLL_TIMEOUT));
         }
         _ => {}

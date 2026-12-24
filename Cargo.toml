@@ -13,13 +13,19 @@ base64 = "0.22"
 flate2 = "1.0"
 open = "5.3"
 rand = "0.8"
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "multipart", "native-tls"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.10"
 thiserror = "2.0"
-tungstenite = { version = "0.24", default-features = false, features = ["handshake", "native-tls"] }
 url = "2.5"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "multipart", "native-tls"] }
+tungstenite = { version = "0.24", default-features = false, features = ["handshake", "native-tls"] }
+
+[target.'cfg(not(target_os = "windows"))'.dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "multipart", "rustls-tls-webpki-roots"] }
+tungstenite = { version = "0.24", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
 
 [profile.release]
 opt-level = 3

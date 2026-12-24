@@ -1,6 +1,7 @@
 /target
 /build
 /build-obs30
+/build-linux
 /.deps
 /dist
 /official
