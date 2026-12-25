@@ -9,6 +9,9 @@
 #include <QVector>
 
 class QWidget;
+class QTableWidget;
+class QLabel;
+class QSlider;
 
 struct obs_source;
 
@@ -76,10 +79,10 @@ private:
     void rejectSelected();
     int selectedRow() const;
 
-    class QTableWidget *table_ = nullptr;
-    class QLabel *nowPlayingLabel_ = nullptr;
-    class QSlider *volumeSlider_ = nullptr;
-    class QLabel *folderLabel_ = nullptr;
+    QTableWidget *table_ = nullptr;
+    QLabel *nowPlayingLabel_ = nullptr;
+    QSlider *volumeSlider_ = nullptr;
+    QLabel *folderLabel_ = nullptr;
 };
 
 void showMusicRequestDialog(QWidget *parent = nullptr);
