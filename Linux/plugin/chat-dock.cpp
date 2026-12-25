@@ -476,6 +476,7 @@ void ChatDockWidget::onPollTick()
 
     statsLabel_->setText(QStringLiteral("Viewers: %1  |  Likes: %2")
                              .arg(formatCompactNumber(viewers), formatCompactNumber(likes)));
+    EventBus::shared().emitChatEvent(QStringLiteral("stats"), {}, {}, viewers, likes);
 
     const QJsonArray events = obj.value(QStringLiteral("events")).toArray();
     for (const auto &v : events) {
