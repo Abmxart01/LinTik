@@ -2,7 +2,7 @@
 name = "tiklite_engine"
 version = "1.1.1"
 edition = "2021"
-description = "Lightweight native Rust core for the TikLite OBS Studio 33 plugin"
+description = "Lightweight native Rust core for the LinTik OBS Studio plugin"
 
 [lib]
 name = "tiklite_engine"
