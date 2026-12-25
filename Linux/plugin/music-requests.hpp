@@ -54,7 +54,6 @@ private:
     static QString titleFromPath(const QString &filePath);
 
     QVector<Request> queue_;
-    QDateTime lastRequestByUser_;
     QHash<QString, QDateTime> userCooldowns_;
     QSet<QString> scenesWithPlayer_;
     obs_source *musicSource_ = nullptr;
