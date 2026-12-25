@@ -1,11 +1,13 @@
 #pragma once
 
-#include <QObject>
+#include <QByteArray>
 #include <QJsonObject>
+#include <QObject>
+#include <QString>
 #include <QTcpServer>
+#include <QVector>
 
 class QTcpSocket;
-#include <QVector>
 
 class QWidget;
 

@@ -26,6 +26,8 @@
 #include <QSettings>
 #include <QSpinBox>
 #include <QTextBrowser>
+#include <QTextDocument>
+#include <QStringList>
 #include <QVBoxLayout>
 #include <QTcpSocket>
 #include <QUrlQuery>
@@ -109,6 +111,8 @@ QString previewHtml(const QString &css)
         "<div class='lt-alert lt-alert-gift'>GIFT · @supporter sent Rose ×5</div>"
         "<div class='lt-alert lt-alert-follow'>FOLLOW · @newviewer followed</div>"
         "<div class='lt-now-playing'>NOW PLAYING · Example Track</div>"
+        "<div class='lt-music-queue'><div class='lt-muted'>REQUEST QUEUE</div>"
+        "<ol><li>@viewer_01 — Example Track</li><li>@viewer_02 — Another Song</li></ol></div>"
         "<div class='lt-stats'>VIEWERS 128 · LIKES 24K</div>"
         "<div class='lt-music-queue'><div class='lt-muted'>REQUEST QUEUE</div>"
         "<ol><li>@viewer_01 — Example Track</li><li>@viewer_02 — Another Song</li></ol></div></div>"
