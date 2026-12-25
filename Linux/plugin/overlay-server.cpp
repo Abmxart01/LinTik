@@ -152,7 +152,8 @@ QString OverlayServer::cssFor(const QString &widget) const
     QSettings settings(QSettings::IniFormat, QSettings::UserScope,
                        QStringLiteral("LinTik"), QStringLiteral("Overlay"));
     const QString key = cssKeyFor(widget);
-    return settings.value(QStringLiteral("css/") + key, defaultCss()).toString();
+    const QString fallback = key == QStringLiteral("chat") ? defaultCss() : QString();
+    return settings.value(QStringLiteral("css/") + key, fallback).toString();
 }
 
 void OverlayServer::setCssFor(const QString &widget, const QString &css)
