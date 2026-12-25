@@ -108,7 +108,7 @@ void ChatDockWidget::buildLayout()
     root->setContentsMargins(8, 8, 8, 8);
     root->setSpacing(6);
 
-    // Compact live status + viewer/like counters + optional join toggle
+    // Live status and event filters
     auto *metaRow = new QHBoxLayout();
     metaRow->setContentsMargins(0, 0, 0, 0);
     metaRow->setSpacing(8);
@@ -119,21 +119,31 @@ void ChatDockWidget::buildLayout()
 
     statsLabel_ = new QLabel(QStringLiteral("Viewers: 0  |  Likes: 0"), this);
     metaRow->addWidget(statsLabel_);
-
     metaRow->addStretch();
 
     showJoinsCheck_ = new QCheckBox(QStringLiteral("Joins"), this);
     showJoinsCheck_->setChecked(false);
     showJoinsCheck_->setToolTip(QStringLiteral("Show viewer join messages in chat"));
     metaRow->addWidget(showJoinsCheck_);
+    root->addLayout(metaRow);
 
-    auto *hudButton = new QPushButton(QStringLiteral("Streamer HUD"), this);
+    // Keep desktop HUD actions on their own row so the status line remains compact.
+    auto *hudRow = new QHBoxLayout();
+    hudRow->setContentsMargins(0, 0, 0, 2);
+    hudRow->setSpacing(6);
+
+    auto *hudInfo = new QLabel(QStringLiteral("Desktop HUD"), this);
+    hudInfo->setStyleSheet(QStringLiteral("color: palette(mid); font-size: 11px;"));
+    hudRow->addWidget(hudInfo);
+    hudRow->addStretch();
+
+    auto *hudButton = new QPushButton(QStringLiteral("Show HUD"), this);
     hudButton->setToolTip(QStringLiteral("Show or hide the private desktop chat HUD."));
     hudButton->setCursor(Qt::PointingHandCursor);
     connect(hudButton, &QPushButton::clicked, this, []() {
         StreamerHudController::shared().toggleVisibility();
     });
-    metaRow->addWidget(hudButton);
+    hudRow->addWidget(hudButton);
 
     auto *clickThroughButton = new QPushButton(
         StreamerHudController::shared().isClickThrough()
@@ -147,9 +157,8 @@ void ChatDockWidget::buildLayout()
         clickThroughButton->setText(enabled ? QStringLiteral("Pass clicks: On")
                                             : QStringLiteral("Pass clicks: Off"));
     });
-    metaRow->addWidget(clickThroughButton);
-
-    root->addLayout(metaRow);
+    hudRow->addWidget(clickThroughButton);
+    root->addLayout(hudRow);
 
     // Pure Qt6 chat feed (hard-capped at 250 lines to keep memory usage flat)
     chatFeed_ = new QTextBrowser(this);
@@ -579,6 +588,7 @@ void ChatDockController::removeDock()
     if (!dockRegistered_)
         return;
 
+    StreamerHudController::shared().shutdown();
     if (view_) {
         view_->disconnectSafely();
     }
