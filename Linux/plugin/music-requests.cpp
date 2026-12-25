@@ -15,6 +15,8 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QRegularExpression>
+#include <QHash>
 #include <QSettings>
 #include <QSlider>
 #include <QTableWidget>
@@ -126,7 +128,6 @@ QString MusicRequestManager::findLocalTrack(const QString &query) const
     if (needle.isEmpty())
         return {};
 
-    QString exact;
     QString partial;
     int partialCount = 0;
 
@@ -146,7 +147,7 @@ QString MusicRequestManager::findLocalTrack(const QString &query) const
 
     if (partialCount == 1)
         return partial;
-    return exact;
+    return {};
 }
 
 bool MusicRequestManager::playFile(const QString &filePath, QString *error)
