@@ -1,4 +1,5 @@
 #include "chat-dock.hpp"
+#include "automation.hpp"
 #include "event-bus.hpp"
 #include "obs-service.hpp"
 #include "overlay-server.hpp"
@@ -187,6 +188,14 @@ void ChatDockWidget::buildLayout()
         showMusicRequestDialog(this);
     });
     overlayRow->addWidget(musicButton);
+
+    auto *automationButton = new QPushButton(QStringLiteral("Automation"), this);
+    automationButton->setToolTip(QStringLiteral("Configure event-based OBS scene switching."));
+    automationButton->setCursor(Qt::PointingHandCursor);
+    connect(automationButton, &QPushButton::clicked, this, [this]() {
+        showAutomationDialog(this);
+    });
+    overlayRow->addWidget(automationButton);
     overlayRow->addStretch();
     root->addLayout(overlayRow);
 
