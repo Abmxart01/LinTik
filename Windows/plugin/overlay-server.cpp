@@ -24,6 +24,7 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSettings>
+#include <QSpinBox>
 #include <QTextBrowser>
 #include <QVBoxLayout>
 #include <QTcpSocket>
@@ -595,6 +596,25 @@ void OverlayServer::showEditor(QWidget *parent)
     toolbar->addWidget(reset);
     root->addLayout(toolbar);
 
+    auto *positionRow = new QHBoxLayout();
+    positionRow->addWidget(new QLabel(QStringLiteral("Position · from top-left"), &dialog));
+    auto *xPosition = new QSpinBox(&dialog);
+    xPosition->setRange(0, 9999);
+    xPosition->setValue(28);
+    xPosition->setPrefix(QStringLiteral("X "));
+    xPosition->setToolTip(QStringLiteral("Horizontal position in pixels from the left edge."));
+    auto *yPosition = new QSpinBox(&dialog);
+    yPosition->setRange(0, 9999);
+    yPosition->setValue(28);
+    yPosition->setPrefix(QStringLiteral("Y "));
+    yPosition->setToolTip(QStringLiteral("Vertical position in pixels from the top edge."));
+    auto *applyPosition = new QPushButton(QStringLiteral("Apply Position"), &dialog);
+    positionRow->addWidget(xPosition);
+    positionRow->addWidget(yPosition);
+    positionRow->addWidget(applyPosition);
+    positionRow->addStretch();
+    root->addLayout(positionRow);
+
     auto *columns = new QHBoxLayout();
     auto *editor = new QPlainTextEdit(&dialog);
     editor->setPlaceholderText(QStringLiteral("/* Write CSS for this widget */"));
@@ -681,6 +701,32 @@ void OverlayServer::showEditor(QWidget *parent)
                     preview->setHtml(previewHtml(editor->toPlainText()));
                 else
                     preview->setPlainText(error);
+            });
+    connect(applyPosition, &QPushButton::clicked, &dialog,
+            [editor, selector, xPosition, yPosition]() {
+                QString cssSelector;
+                const QString widget = selector->currentText();
+                if (widget == QStringLiteral("Chat"))
+                    cssSelector = QStringLiteral(".lt-chat-panel");
+                else if (widget == QStringLiteral("Gift alerts"))
+                    cssSelector = QStringLiteral(".lt-alert-gift");
+                else if (widget == QStringLiteral("Follow alerts"))
+                    cssSelector = QStringLiteral(".lt-alert-follow");
+                else if (widget == QStringLiteral("Counters"))
+                    cssSelector = QStringLiteral(".lt-stats");
+                else if (widget == QStringLiteral("Now Playing"))
+                    cssSelector = QStringLiteral(".lt-now-playing");
+                else
+                    cssSelector = QStringLiteral(".lt-music-queue");
+
+                const QString rule = QStringLiteral(
+                    "\\n/* LinTik position override — %1 */\\n"
+                    "%1 { position: fixed; left: %2px; top: %3px; "
+                    "right: auto; bottom: auto; transform: none; }\\n")
+                    .arg(cssSelector)
+                    .arg(xPosition->value())
+                    .arg(yPosition->value());
+                editor->appendPlainText(rule);
             });
     connect(editor, &QPlainTextEdit::textChanged, &dialog,
             [editor, preview]() {
