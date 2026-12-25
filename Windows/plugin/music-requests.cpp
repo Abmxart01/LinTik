@@ -218,6 +218,7 @@ bool MusicRequestManager::playFile(const QString &filePath, QString *error)
     obs_source_release(sceneSource);
 
     obs_source_media_restart(musicSource_);
+    paused_ = false;
     nowPlaying_ = titleFromPath(filePath);
     return true;
 }
@@ -258,7 +259,29 @@ void MusicRequestManager::skip()
     EventBus::shared().emitChatEvent(QStringLiteral("music-clear"), {}, {}, 0, 0);
     nowPlaying_.clear();
     nowPlayingUser_.clear();
+    paused_ = false;
     emit playbackChanged({}, {});
+}
+
+void MusicRequestManager::pause()
+{
+    if (musicSource_) {
+        obs_source_media_play_pause(musicSource_, true);
+        paused_ = true;
+    }
+}
+
+void MusicRequestManager::resume()
+{
+    if (musicSource_) {
+        obs_source_media_play_pause(musicSource_, false);
+        paused_ = false;
+    }
+}
+
+bool MusicRequestManager::isPaused() const
+{
+    return paused_;
 }
 
 void MusicRequestManager::setMusicFolder(const QString &folder)
@@ -337,9 +360,13 @@ MusicRequestDialog::MusicRequestDialog(QWidget *parent) : QWidget(parent)
     auto *controls = new QHBoxLayout();
     auto *approve = new QPushButton(QStringLiteral("Approve & Play"), this);
     auto *reject = new QPushButton(QStringLiteral("Reject"), this);
+    auto *pause = new QPushButton(QStringLiteral("Pause"), this);
+    auto *resume = new QPushButton(QStringLiteral("Resume"), this);
     auto *skip = new QPushButton(QStringLiteral("Stop / Skip"), this);
     controls->addWidget(approve);
     controls->addWidget(reject);
+    controls->addWidget(pause);
+    controls->addWidget(resume);
     controls->addWidget(skip);
     controls->addStretch();
 
@@ -371,6 +398,12 @@ MusicRequestDialog::MusicRequestDialog(QWidget *parent) : QWidget(parent)
     });
     connect(approve, &QPushButton::clicked, this, &MusicRequestDialog::approveSelected);
     connect(reject, &QPushButton::clicked, this, &MusicRequestDialog::rejectSelected);
+    connect(pause, &QPushButton::clicked, this, []() {
+        MusicRequestManager::shared().pause();
+    });
+    connect(resume, &QPushButton::clicked, this, []() {
+        MusicRequestManager::shared().resume();
+    });
     connect(skip, &QPushButton::clicked, this, []() {
         MusicRequestManager::shared().skip();
     });
