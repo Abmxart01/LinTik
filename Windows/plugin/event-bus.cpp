@@ -33,6 +33,19 @@ void EventBus::emitBroadcastChanged(bool live, const QString &ingestUrl, const Q
         Qt::QueuedConnection);
 }
 
+void EventBus::emitChatEvent(const QString &kind, const QString &user,
+                            const QString &text, qint64 count, qint64 value)
+{
+    if (!QApplication::instance())
+        return;
+    QMetaObject::invokeMethod(
+        this,
+        [this, kind, user, text, count, value]() {
+            emit chatEvent(kind, user, text, count, value);
+        },
+        Qt::QueuedConnection);
+}
+
 void EventBus::emitUpdateStateChanged()
 {
     if (!QApplication::instance())
