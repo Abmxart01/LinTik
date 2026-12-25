@@ -1,4 +1,5 @@
 #include "chat-dock.hpp"
+#include "automation.hpp"
 #include "obs-integration.hpp"
 #include "obs-service.hpp"
 #include "overlay-server.hpp"
@@ -132,6 +133,7 @@ bool obs_module_load(void)
     });
 
     tiklite::MusicRequestManager::shared();
+    tiklite::AutomationManager::shared();
 
     if (!tiklite::OverlayServer::shared().start()) {
         blog(LOG_WARNING, "[lintik] Public overlay server unavailable: %s",
