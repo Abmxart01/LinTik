@@ -3,6 +3,8 @@
 #include <QObject>
 #include <QJsonObject>
 #include <QTcpServer>
+
+class QTcpSocket;
 #include <QVector>
 
 class QWidget;
@@ -28,7 +30,7 @@ public:
 private:
     explicit OverlayServer(QObject *parent = nullptr);
     void acceptConnections();
-    void handleSocket(class QTcpSocket *socket);
+    void handleSocket(QTcpSocket *socket);
     QByteArray makeOverlayHtml() const;
     QByteArray makeEventsJson(qint64 since) const;
     QString combinedCss() const;
