@@ -8,6 +8,7 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
+#include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLabel>
@@ -84,7 +85,7 @@ QString previewHtml(const QString &css)
         "<span class='lt-message'>Main survival lagi dong</span></div></div>"
         "<div class='lt-alert lt-alert-gift'>GIFT · @supporter sent Rose ×5</div>"
         "<div class='lt-alert lt-alert-follow'>FOLLOW · @newviewer followed</div>"
-        "</body></html>").arg(css.toHtmlEscaped());
+        "</body></html>").arg(css);
 }
 
 bool cssIsSafe(const QString &css)
@@ -482,10 +483,13 @@ void OverlayServer::showEditor(QWidget *parent)
             });
     connect(editor, &QPlainTextEdit::textChanged, &dialog,
             [editor, preview]() { preview->setHtml(previewHtml(editor->toPlainText())); });
-    connect(reset, &QPushButton::clicked, &dialog, [this, editor, preview]() {
-        editor->setPlainText(defaultCss());
-        preview->setHtml(previewHtml(editor->toPlainText()));
-    });
+    connect(reset, &QPushButton::clicked, &dialog,
+            [this, editor, preview, selector]() {
+                const QString resetCss = selector->currentText() == QStringLiteral("Chat")
+                                              ? defaultCss() : QString();
+                editor->setPlainText(resetCss);
+                preview->setHtml(previewHtml(editor->toPlainText()));
+            });
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     connect(buttons, &QDialogButtonBox::accepted, &dialog, [this, &dialog, editor, currentWidget]() {
         const QString css = editor->toPlainText();
