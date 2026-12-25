@@ -6,6 +6,13 @@
 #include <QClipboard>
 #include <QComboBox>
 #include <QDialog>
+#include <QColor>
+#include <QTextCharFormat>
+#include <QSyntaxHighlighter>
+#include <QRegularExpression>
+#include <QFontDatabase>
+#include <QFileDialog>
+#include <QFile>
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
 #include <QHostAddress>
@@ -88,14 +95,76 @@ QString previewHtml(const QString &css)
         "</body></html>").arg(css);
 }
 
-bool cssIsSafe(const QString &css)
+QString cssValidationError(const QString &css)
 {
     const QString lower = css.toLower();
-    return !lower.contains(QStringLiteral("@import")) &&
-           !lower.contains(QStringLiteral("url(")) &&
-           !lower.contains(QStringLiteral("expression(")) &&
-           !lower.contains(QStringLiteral("javascript:")) &&
-           !lower.contains(QStringLiteral("</style"));
+    if (lower.contains(QStringLiteral("@import")) ||
+        lower.contains(QStringLiteral("url(")) ||
+        lower.contains(QStringLiteral("expression(")) ||
+        lower.contains(QStringLiteral("javascript:")) ||
+        lower.contains(QStringLiteral("</style"))) {
+        return QStringLiteral("External resources and executable CSS expressions are disabled.");
+    }
+
+    int braces = 0;
+    int parentheses = 0;
+    QChar quote;
+    bool escaped = false;
+    bool comment = false;
+    for (int i = 0; i < css.size(); ++i) {
+        const QChar ch = css.at(i);
+        const QChar next = i + 1 < css.size() ? css.at(i + 1) : QChar();
+        if (comment) {
+            if (ch == QLatin1Char('*') && next == QLatin1Char('/')) {
+                comment = false;
+                ++i;
+            }
+            continue;
+        }
+        if (!quote.isNull()) {
+            if (escaped) {
+                escaped = false;
+                continue;
+            }
+            if (ch == QLatin1Char('\\')) {
+                escaped = true;
+                continue;
+            }
+            if (ch == quote)
+                quote = QChar();
+            continue;
+        }
+        if (ch == QLatin1Char('/') && next == QLatin1Char('*')) {
+            comment = true;
+            ++i;
+        } else if (ch == QLatin1Char('"') || ch == QLatin1Char('\'')) {
+            quote = ch;
+        } else if (ch == QLatin1Char('{')) {
+            ++braces;
+        } else if (ch == QLatin1Char('}')) {
+            if (--braces < 0)
+                return QStringLiteral("Unexpected closing brace '}'.");
+        } else if (ch == QLatin1Char('(')) {
+            ++parentheses;
+        } else if (ch == QLatin1Char(')')) {
+            if (--parentheses < 0)
+                return QStringLiteral("Unexpected closing parenthesis ')'.");
+        }
+    }
+    if (comment)
+        return QStringLiteral("Unclosed CSS comment.");
+    if (!quote.isNull())
+        return QStringLiteral("Unclosed quoted string.");
+    if (braces != 0)
+        return QStringLiteral("CSS braces are unbalanced.");
+    if (parentheses != 0)
+        return QStringLiteral("CSS parentheses are unbalanced.");
+    return {};
+}
+
+bool cssIsSafe(const QString &css)
+{
+    return cssValidationError(css).isEmpty();
 }
 
 } // namespace
@@ -186,7 +255,7 @@ void OverlayServer::appendEvent(const QString &kind, const QString &user, const 
 {
     if (kind != QStringLiteral("chat") && kind != QStringLiteral("gift") &&
         kind != QStringLiteral("follow") && kind != QStringLiteral("share") &&
-        kind != QStringLiteral("music") && kind != QStringLiteral("music-clear") &&
+        kind != QStringLiteral("stats") && kind != QStringLiteral("music") && kind != QStringLiteral("music-clear") &&
         kind != QStringLiteral("music-request"))
         return;
 
@@ -303,6 +372,8 @@ color:#fff;font-weight:700;font-size:19px}
 .lt-alert-follow{border-left:3px solid #83d6a7}
 .lt-now-playing{display:none;padding:9px 13px;border-radius:8px;background:rgba(13,17,23,.88);
 color:#f2f5f8;font-size:14px;font-weight:700}
+.lt-stats{display:flex;gap:12px;padding:8px 12px;border-radius:8px;background:rgba(13,17,23,.88);
+color:#f2f5f8;font-size:13px;font-weight:700}
 .lt-muted{font-size:11px;color:#9ba7b4;letter-spacing:.08em;margin-bottom:7px}
 @keyframes lt-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 .lt-in{animation:lt-in .18s ease-out}
@@ -312,6 +383,7 @@ color:#f2f5f8;font-size:14px;font-weight:700}
 <body>
 <div class="lt-overlay">
   <div id="lt-now-playing" class="lt-now-playing"></div>
+  <div id="lt-stats" class="lt-stats"><span>VIEWERS <b id="lt-viewers">0</b></span><span>LIKES <b id="lt-likes">0</b></span></div>
   <div id="lt-chat-panel" class="lt-chat-panel">
     <div class="lt-muted">LIVE CHAT</div>
     <div id="lt-chat"></div>
@@ -323,6 +395,8 @@ color:#f2f5f8;font-size:14px;font-weight:700}
   const chat = document.getElementById('lt-chat');
   const alertBox = document.getElementById('lt-alert');
   const nowPlaying = document.getElementById('lt-now-playing');
+  const viewers = document.getElementById('lt-viewers');
+  const likes = document.getElementById('lt-likes');
   let lastId = 0;
   let alertTimer = 0;
   const make = (tag, cls, text) => {
@@ -339,6 +413,12 @@ color:#f2f5f8;font-size:14px;font-weight:700}
       row.appendChild(make('span', 'lt-message', String(event.text || '')));
       chat.appendChild(row);
       while (chat.children.length > 12) chat.removeChild(chat.firstChild);
+      return;
+    }
+    if (kind === 'stats') {
+      const number = value => new Intl.NumberFormat().format(Number(value || 0));
+      viewers.textContent = number(event.count);
+      likes.textContent = number(event.value);
       return;
     }
     if (kind === 'music') {
@@ -446,7 +526,11 @@ void OverlayServer::showEditor(QWidget *parent)
     auto *selector = new QComboBox(&dialog);
     selector->addItems(cssWidgetNames());
     toolbar->addWidget(selector, 1);
+    auto *importButton = new QPushButton(QStringLiteral("Import CSS"), &dialog);
+    auto *exportButton = new QPushButton(QStringLiteral("Export CSS"), &dialog);
     auto *reset = new QPushButton(QStringLiteral("Reset"), &dialog);
+    toolbar->addWidget(importButton);
+    toolbar->addWidget(exportButton);
     toolbar->addWidget(reset);
     root->addLayout(toolbar);
 
@@ -454,6 +538,54 @@ void OverlayServer::showEditor(QWidget *parent)
     auto *editor = new QPlainTextEdit(&dialog);
     editor->setPlaceholderText(QStringLiteral("/* Write CSS for this widget */"));
     editor->setTabStopDistance(4 * editor->fontMetrics().horizontalAdvance(QLatin1Char(' ')));
+    editor->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    class CssHighlighter final : public QSyntaxHighlighter {
+    public:
+        explicit CssHighlighter(QTextDocument *document) : QSyntaxHighlighter(document) {}
+    protected:
+        void highlightBlock(const QString &text) override
+        {
+            QTextCharFormat property;
+            property.setForeground(QColor("#8cc8ff"));
+            QTextCharFormat selector;
+            selector.setForeground(QColor("#c6a5f7"));
+            QTextCharFormat value;
+            value.setForeground(QColor("#a9d6a5"));
+            QTextCharFormat comment;
+            comment.setForeground(QColor("#7e8b99"));
+            comment.setFontItalic(true);
+            QTextCharFormat number;
+            number.setForeground(QColor("#e9bf82"));
+
+            QRegularExpressionMatchIterator it =
+                QRegularExpression(QStringLiteral("/\\*.*?\\*/")).globalMatch(text);
+            while (it.hasNext()) {
+                const auto match = it.next();
+                setFormat(match.capturedStart(), match.capturedLength(), comment);
+            }
+            it = QRegularExpression(QStringLiteral("(^|})\\s*([^{}]+)(?=\\{)")).globalMatch(text);
+            while (it.hasNext()) {
+                const auto match = it.next();
+                setFormat(match.capturedStart(2), match.capturedLength(2), selector);
+            }
+            it = QRegularExpression(QStringLiteral("\\b[\\w-]+(?=\\s*:)")).globalMatch(text);
+            while (it.hasNext()) {
+                const auto match = it.next();
+                setFormat(match.capturedStart(), match.capturedLength(), property);
+            }
+            it = QRegularExpression(QStringLiteral(":\\s*([^;{}]+)")).globalMatch(text);
+            while (it.hasNext()) {
+                const auto match = it.next();
+                setFormat(match.capturedStart(1), match.capturedLength(1), value);
+            }
+            it = QRegularExpression(QStringLiteral("#[0-9a-fA-F]{3,8}\\b|\\b\\d+(?:\\.\\d+)?(?:px|em|rem|%)?\\b")).globalMatch(text);
+            while (it.hasNext()) {
+                const auto match = it.next();
+                setFormat(match.capturedStart(), match.capturedLength(), number);
+            }
+        }
+    };
+    new CssHighlighter(editor->document());
     editor->setStyleSheet(QStringLiteral(
         "QPlainTextEdit { background:#10151c; color:#dce6f0; border:1px solid #303b49;"
         " padding:10px; font-family:Consolas,monospace; font-size:12px; }"));
@@ -471,7 +603,11 @@ void OverlayServer::showEditor(QWidget *parent)
     QString currentWidget = selector->currentText();
     auto loadCurrent = [this, editor, preview, &currentWidget]() {
         editor->setPlainText(cssFor(currentWidget));
-        preview->setHtml(previewHtml(editor->toPlainText()));
+        const QString error = cssValidationError(editor->toPlainText());
+        if (error.isEmpty())
+            preview->setHtml(previewHtml(editor->toPlainText()));
+        else
+            preview->setPlainText(error);
     };
     loadCurrent();
 
@@ -479,10 +615,50 @@ void OverlayServer::showEditor(QWidget *parent)
             [this, editor, preview, &currentWidget](const QString &widget) {
                 currentWidget = widget;
                 editor->setPlainText(cssFor(currentWidget));
-                preview->setHtml(previewHtml(editor->toPlainText()));
+                const QString error = cssValidationError(editor->toPlainText());
+                if (error.isEmpty())
+                    preview->setHtml(previewHtml(editor->toPlainText()));
+                else
+                    preview->setPlainText(error);
             });
     connect(editor, &QPlainTextEdit::textChanged, &dialog,
-            [editor, preview]() { preview->setHtml(previewHtml(editor->toPlainText())); });
+            [editor, preview]() {
+                const QString error = cssValidationError(editor->toPlainText());
+                if (error.isEmpty())
+                    preview->setHtml(previewHtml(editor->toPlainText()));
+                else
+                    preview->setPlainText(error);
+            });
+    connect(importButton, &QPushButton::clicked, &dialog, [editor, &dialog]() {
+        const QString path = QFileDialog::getOpenFileName(
+            &dialog, QStringLiteral("Import CSS"), {}, QStringLiteral("CSS files (*.css);;All files (*.*)"));
+        if (path.isEmpty())
+            return;
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) {
+            QMessageBox::warning(&dialog, QStringLiteral("Import failed"), file.errorString());
+            return;
+        }
+        if (file.size() > 256 * 1024) {
+            QMessageBox::warning(&dialog, QStringLiteral("Import failed"),
+                                 QStringLiteral("CSS file exceeds the 256 KB limit."));
+            return;
+        }
+        editor->setPlainText(QString::fromUtf8(file.readAll()));
+    });
+    connect(exportButton, &QPushButton::clicked, &dialog, [editor, &dialog]() {
+        const QString path = QFileDialog::getSaveFileName(
+            &dialog, QStringLiteral("Export CSS"), QStringLiteral("lintik-overlay.css"),
+            QStringLiteral("CSS files (*.css)"));
+        if (path.isEmpty())
+            return;
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            QMessageBox::warning(&dialog, QStringLiteral("Export failed"), file.errorString());
+            return;
+        }
+        file.write(editor->toPlainText().toUtf8());
+    });
     connect(reset, &QPushButton::clicked, &dialog,
             [this, editor, preview, selector]() {
                 const QString resetCss = selector->currentText() == QStringLiteral("Chat")
@@ -493,9 +669,10 @@ void OverlayServer::showEditor(QWidget *parent)
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     connect(buttons, &QDialogButtonBox::accepted, &dialog, [this, &dialog, editor, currentWidget]() {
         const QString css = editor->toPlainText();
-        if (!cssIsSafe(css)) {
-            QMessageBox::warning(&dialog, QStringLiteral("Unsafe CSS"),
-                                 QStringLiteral("CSS @import, url(), expression(), and external resource references are disabled."));
+        const QString validationError = cssValidationError(css);
+        if (!validationError.isEmpty()) {
+            QMessageBox::warning(&dialog, QStringLiteral("CSS validation failed"),
+                                 validationError);
             return;
         }
         setCssFor(currentWidget, css);
