@@ -107,12 +107,12 @@ void initProfileStorage()
 
 const char *obs_module_name(void)
 {
-    return "TikLite";
+    return "LinTik";
 }
 
 const char *obs_module_description(void)
 {
-    return "Lightweight native TikTok Live integration for OBS Studio";
+    return "TikTok LIVE streaming tools for OBS Studio";
 }
 
 bool obs_module_load(void)
