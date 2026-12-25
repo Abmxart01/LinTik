@@ -8,10 +8,12 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QFileDialog>
+#include <QFile>
 #include <QFileInfo>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QAbstractItemView>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
@@ -108,6 +110,15 @@ void MusicRequestManager::onChatEvent(const QString &kind, const QString &user,
 
     if (queue_.size() >= kMaxRequests)
         return;
+
+    if (userCooldowns_.size() > 2000) {
+        for (auto it = userCooldowns_.begin(); it != userCooldowns_.end();) {
+            if (!it.value().isValid() || it.value().secsTo(now) > 3600)
+                it = userCooldowns_.erase(it);
+            else
+                ++it;
+        }
+    }
 
     userCooldowns_.insert(user, now);
     queue_.append({user, query, now});
