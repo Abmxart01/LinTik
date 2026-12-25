@@ -39,6 +39,8 @@ add_library(tiklite MODULE
     chat-dock.cpp
     overlay-server.hpp
     overlay-server.cpp
+    music-requests.hpp
+    music-requests.cpp
     streamer-hud.hpp
     streamer-hud.cpp
     stream-settings-view.hpp
