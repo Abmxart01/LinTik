@@ -28,6 +28,8 @@ add_library(tiklite MODULE
     overlay-server.cpp
     music-requests.hpp
     music-requests.cpp
+    automation.hpp
+    automation.cpp
     streamer-hud.hpp
     streamer-hud.cpp
     stream-settings-view.hpp
