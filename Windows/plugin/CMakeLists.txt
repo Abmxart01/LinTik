@@ -12,7 +12,7 @@ set(OBS_LIBS_DIR "${DEPS_DIR}/obs-libs" CACHE PATH "Path to obs.lib and obs-fron
 set(RUST_LIB_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../target/release/tiklite_engine.lib" CACHE FILEPATH "Path to Rust staticlib")
 
 list(APPEND CMAKE_PREFIX_PATH "${QT6_DIR}")
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network)
 
 add_library(tiklite MODULE
     task-pool.hpp
@@ -24,6 +24,8 @@ add_library(tiklite MODULE
     broadcast-dialog.cpp
     chat-dock.hpp
     chat-dock.cpp
+    overlay-server.hpp
+    overlay-server.cpp
     streamer-hud.hpp
     streamer-hud.cpp
     stream-settings-view.hpp
@@ -56,6 +58,7 @@ target_link_libraries(tiklite PRIVATE
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
+    Qt6::Network
     "${OBS_LIBS_DIR}/obs.lib"
     "${OBS_LIBS_DIR}/obs-frontend-api.lib"
     "${RUST_LIB_PATH}"
