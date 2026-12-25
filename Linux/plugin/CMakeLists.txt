@@ -37,6 +37,8 @@ add_library(tiklite MODULE
     broadcast-dialog.cpp
     chat-dock.hpp
     chat-dock.cpp
+    streamer-hud.hpp
+    streamer-hud.cpp
     stream-settings-view.hpp
     stream-settings-view.cpp
     update-ui.hpp
