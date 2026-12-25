@@ -1,6 +1,7 @@
 #include "chat-dock.hpp"
 #include "event-bus.hpp"
 #include "obs-service.hpp"
+#include "streamer-hud.hpp"
 #include "task-pool.hpp"
 #include "tiklite-ffi.h"
 
@@ -17,6 +18,7 @@
 #include <QMainWindow>
 #include <QMetaObject>
 #include <QScrollBar>
+#include <QPushButton>
 #include <QTextBrowser>
 #include <QTime>
 #include <QTimer>
@@ -124,6 +126,28 @@ void ChatDockWidget::buildLayout()
     showJoinsCheck_->setChecked(false);
     showJoinsCheck_->setToolTip(QStringLiteral("Show viewer join messages in chat"));
     metaRow->addWidget(showJoinsCheck_);
+
+    auto *hudButton = new QPushButton(QStringLiteral("Streamer HUD"), this);
+    hudButton->setToolTip(QStringLiteral("Show or hide the private desktop chat HUD."));
+    hudButton->setCursor(Qt::PointingHandCursor);
+    connect(hudButton, &QPushButton::clicked, this, []() {
+        StreamerHudController::shared().toggleVisibility();
+    });
+    metaRow->addWidget(hudButton);
+
+    auto *clickThroughButton = new QPushButton(
+        StreamerHudController::shared().isClickThrough()
+            ? QStringLiteral("Pass clicks: On")
+            : QStringLiteral("Pass clicks: Off"), this);
+    clickThroughButton->setToolTip(QStringLiteral(
+        "Toggle mouse click-through for the Streamer HUD. Use this dock to turn it off again."));
+    clickThroughButton->setCursor(Qt::PointingHandCursor);
+    connect(clickThroughButton, &QPushButton::clicked, this, [clickThroughButton]() {
+        const bool enabled = StreamerHudController::shared().toggleClickThrough();
+        clickThroughButton->setText(enabled ? QStringLiteral("Pass clicks: On")
+                                            : QStringLiteral("Pass clicks: Off"));
+    });
+    metaRow->addWidget(clickThroughButton);
 
     root->addLayout(metaRow);
 
@@ -343,6 +367,8 @@ void ChatDockWidget::appendChatEvent(const QString &kind, const QString &user, c
 {
     if (kind == QStringLiteral("join") && !showJoinsCheck_->isChecked())
         return;
+
+    EventBus::shared().emitChatEvent(kind, user, text, count, value);
 
     const bool atBottom = isAtBottom();
     const QString ts = QTime::currentTime().toString(QStringLiteral("HH:mm"));
@@ -567,6 +593,7 @@ void ChatDockController::shutdown()
     if (shutdownStarted_)
         return;
     shutdownStarted_ = true;
+    StreamerHudController::shared().shutdown();
     tiklite_chat_disconnect();
     removeDock();
 }
