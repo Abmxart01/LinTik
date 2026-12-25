@@ -92,6 +92,8 @@ QString previewHtml(const QString &css)
         "<span class='lt-message'>Main survival lagi dong</span></div></div>"
         "<div class='lt-alert lt-alert-gift'>GIFT · @supporter sent Rose ×5</div>"
         "<div class='lt-alert lt-alert-follow'>FOLLOW · @newviewer followed</div>"
+        "<div class='lt-now-playing'>NOW PLAYING · Example Track</div>"
+        "<div class='lt-stats'>VIEWERS 128 · LIKES 24K</div>"
         "</body></html>").arg(css);
 }
 
@@ -258,6 +260,13 @@ void OverlayServer::appendEvent(const QString &kind, const QString &user, const 
         kind != QStringLiteral("stats") && kind != QStringLiteral("music") && kind != QStringLiteral("music-clear") &&
         kind != QStringLiteral("music-request"))
         return;
+
+    if (kind == QStringLiteral("stats")) {
+        for (int i = events_.size() - 1; i >= 0; --i) {
+            if (events_.at(i).value(QStringLiteral("kind")).toString() == kind)
+                events_.removeAt(i);
+        }
+    }
 
     QJsonObject event;
     event.insert(QStringLiteral("id"), nextEventId_++);
