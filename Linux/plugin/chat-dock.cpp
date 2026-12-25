@@ -2,6 +2,7 @@
 #include "event-bus.hpp"
 #include "obs-service.hpp"
 #include "overlay-server.hpp"
+#include "music-requests.hpp"
 #include "streamer-hud.hpp"
 #include "task-pool.hpp"
 #include "tiklite-ffi.h"
@@ -178,6 +179,14 @@ void ChatDockWidget::buildLayout()
         OverlayServer::shared().showEditor(this);
     });
     overlayRow->addWidget(cssButton);
+
+    auto *musicButton = new QPushButton(QStringLiteral("Music Requests"), this);
+    musicButton->setToolTip(QStringLiteral("Review chat song requests and play approved local tracks through OBS."));
+    musicButton->setCursor(Qt::PointingHandCursor);
+    connect(musicButton, &QPushButton::clicked, this, [this]() {
+        showMusicRequestDialog(this);
+    });
+    overlayRow->addWidget(musicButton);
     overlayRow->addStretch();
     root->addLayout(overlayRow);
 
