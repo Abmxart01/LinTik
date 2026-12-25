@@ -180,7 +180,10 @@ bool StreamerHudWidget::clickThrough() const
 void StreamerHudWidget::setClickThrough(bool enabled)
 {
     clickThrough_ = enabled;
-    setAttribute(Qt::WA_TransparentForMouseEvents, enabled);
+    const bool wasVisible = isVisible();
+    setWindowFlag(Qt::WindowTransparentForInput, enabled);
+    if (wasVisible)
+        show();
     if (modeLabel_) {
         modeLabel_->setText(enabled ? QStringLiteral("CLICK-THROUGH")
                                     : QStringLiteral("DESKTOP"));
@@ -223,7 +226,8 @@ void StreamerHudWidget::closeEvent(QCloseEvent *event)
 void StreamerHudWidget::appendChatEvent(const QString &kind, const QString &user,
                                         const QString &text, qint64 count, qint64 value)
 {
-    if (kind == QStringLiteral("join"))
+    if (kind == QStringLiteral("join") || kind == QStringLiteral("music-request") ||
+        kind == QStringLiteral("music") || kind == QStringLiteral("music-clear"))
         return;
 
     const bool wasAtBottom = feed_->verticalScrollBar()->value() >=
