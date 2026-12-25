@@ -32,6 +32,9 @@ public:
     bool approve(int index, const QString &filePath, QString *error = nullptr);
     void reject(int index);
     void skip();
+    void pause();
+    void resume();
+    bool isPaused() const;
     void setMusicFolder(const QString &folder);
     void setVolume(float volume);
     float volume() const;
@@ -59,6 +62,7 @@ private:
     QString nowPlaying_;
     QString nowPlayingUser_;
     float volume_ = 0.65f;
+    bool paused_ = false;
 };
 
 class MusicRequestDialog final : public QWidget {
