@@ -8,7 +8,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 set(RUST_LIB_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../target/release/libtiklite_engine.a" CACHE FILEPATH "Path to Rust staticlib")
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network)
 
 find_path(OBS_INCLUDE_DIR
     NAMES obs-module.h
@@ -37,6 +37,8 @@ add_library(tiklite MODULE
     broadcast-dialog.cpp
     chat-dock.hpp
     chat-dock.cpp
+    overlay-server.hpp
+    overlay-server.cpp
     streamer-hud.hpp
     streamer-hud.cpp
     stream-settings-view.hpp
@@ -64,6 +66,7 @@ target_link_libraries(tiklite PRIVATE
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
+    Qt6::Network
     "${OBS_LIB}"
     "${OBS_FRONTEND_LIB}"
     "${RUST_LIB_PATH}"
