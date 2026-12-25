@@ -226,6 +226,11 @@ void StreamerHudWidget::closeEvent(QCloseEvent *event)
 void StreamerHudWidget::appendChatEvent(const QString &kind, const QString &user,
                                         const QString &text, qint64 count, qint64 value)
 {
+    if (kind == QStringLiteral("stats")) {
+        modeLabel_->setText(QStringLiteral("%1 VIEWERS · %2 LIKES")
+                                .arg(compactNumber(count), compactNumber(value)));
+        return;
+    }
     if (kind == QStringLiteral("join") || kind == QStringLiteral("music-request") ||
         kind == QStringLiteral("music") || kind == QStringLiteral("music-clear"))
         return;
