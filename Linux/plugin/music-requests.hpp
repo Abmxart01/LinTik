@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QDateTime>
+#include <QHash>
 #include <QPointer>
 #include <QSet>
 #include <QString>
