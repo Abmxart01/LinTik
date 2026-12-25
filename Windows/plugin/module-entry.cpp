@@ -1,6 +1,7 @@
 #include "chat-dock.hpp"
 #include "obs-integration.hpp"
 #include "obs-service.hpp"
+#include "overlay-server.hpp"
 #include "task-pool.hpp"
 #include "tiklite-ffi.h"
 
@@ -74,6 +75,7 @@ void handleFrontendEvent(enum obs_frontend_event event, void *)
         break;
     case OBS_FRONTEND_EVENT_EXIT:
         tiklite::ChatDockController::shared().shutdown();
+        tiklite::OverlayServer::shared().shutdown();
         tiklite::TaskPool::shared().beginShutdown();
         if (tiklite_has_live_session()) {
             tiklite::takeRpc(tiklite_close_broadcast_fast(3));
@@ -127,6 +129,11 @@ bool obs_module_load(void)
         }
     });
 
+    if (!tiklite::OverlayServer::shared().start()) {
+        blog(LOG_WARNING, "[lintik] Public overlay server unavailable: %s",
+             tiklite::OverlayServer::shared().lastError().toUtf8().constData());
+    }
+
     tiklite::registerObsService();
     obs_frontend_add_event_callback(handleFrontendEvent, nullptr);
 
@@ -142,6 +149,7 @@ bool obs_module_load(void)
 void obs_module_unload(void)
 {
     tiklite::ChatDockController::shared().shutdown();
+    tiklite::OverlayServer::shared().shutdown();
     tiklite::TaskPool::shared().beginShutdown();
     obs_frontend_remove_event_callback(handleFrontendEvent, nullptr);
     if (g_integration && qApp) {
