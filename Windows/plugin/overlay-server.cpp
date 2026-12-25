@@ -29,7 +29,8 @@ constexpr int kMaxOverlayEvents = 120;
 QStringList cssWidgetNames()
 {
     return {QStringLiteral("Chat"), QStringLiteral("Gift alerts"),
-            QStringLiteral("Follow alerts"), QStringLiteral("Counters")};
+            QStringLiteral("Follow alerts"), QStringLiteral("Counters"),
+            QStringLiteral("Now Playing")};
 }
 
 QString cssKeyFor(const QString &name)
@@ -40,6 +41,8 @@ QString cssKeyFor(const QString &name)
         return QStringLiteral("follow");
     if (name == QStringLiteral("Counters"))
         return QStringLiteral("counters");
+    if (name == QStringLiteral("Now Playing"))
+        return QStringLiteral("nowplaying");
     return QStringLiteral("chat");
 }
 
@@ -181,7 +184,9 @@ void OverlayServer::appendEvent(const QString &kind, const QString &user, const 
                                 qint64 count, qint64 value)
 {
     if (kind != QStringLiteral("chat") && kind != QStringLiteral("gift") &&
-        kind != QStringLiteral("follow") && kind != QStringLiteral("share"))
+        kind != QStringLiteral("follow") && kind != QStringLiteral("share") &&
+        kind != QStringLiteral("music") && kind != QStringLiteral("music-clear") &&
+        kind != QStringLiteral("music-request"))
         return;
 
     QJsonObject event;
@@ -295,6 +300,8 @@ border:1px solid rgba(255,255,255,.10);max-height:55vh;overflow:hidden}
 color:#fff;font-weight:700;font-size:19px}
 .lt-alert-gift{border-left:3px solid #efc36c}
 .lt-alert-follow{border-left:3px solid #83d6a7}
+.lt-now-playing{display:none;padding:9px 13px;border-radius:8px;background:rgba(13,17,23,.88);
+color:#f2f5f8;font-size:14px;font-weight:700}
 .lt-muted{font-size:11px;color:#9ba7b4;letter-spacing:.08em;margin-bottom:7px}
 @keyframes lt-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 .lt-in{animation:lt-in .18s ease-out}
@@ -303,6 +310,7 @@ color:#fff;font-weight:700;font-size:19px}
 </head>
 <body>
 <div class="lt-overlay">
+  <div id="lt-now-playing" class="lt-now-playing"></div>
   <div id="lt-chat-panel" class="lt-chat-panel">
     <div class="lt-muted">LIVE CHAT</div>
     <div id="lt-chat"></div>
@@ -313,6 +321,7 @@ color:#fff;font-weight:700;font-size:19px}
 (() => {
   const chat = document.getElementById('lt-chat');
   const alertBox = document.getElementById('lt-alert');
+  const nowPlaying = document.getElementById('lt-now-playing');
   let lastId = 0;
   let alertTimer = 0;
   const make = (tag, cls, text) => {
@@ -329,6 +338,16 @@ color:#fff;font-weight:700;font-size:19px}
       row.appendChild(make('span', 'lt-message', String(event.text || '')));
       chat.appendChild(row);
       while (chat.children.length > 12) chat.removeChild(chat.firstChild);
+      return;
+    }
+    if (kind === 'music') {
+      nowPlaying.textContent = 'NOW PLAYING · ' + String(event.text || '');
+      nowPlaying.style.display = 'block';
+      return;
+    }
+    if (kind === 'music-clear') {
+      nowPlaying.textContent = '';
+      nowPlaying.style.display = 'none';
       return;
     }
     if (kind === 'gift' || kind === 'follow' || kind === 'share') {
