@@ -1,0 +1,89 @@
+name: LinTik Build
+
+on:
+  push:
+    branches:
+      - lintik-development
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lintik-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux x86_64
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build pkg-config qt6-base-dev libobs-dev libssl-dev
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build and test
+        run: |
+          chmod +x Linux/build-linux.sh
+          ./Linux/build-linux.sh
+
+      - name: Upload Linux packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: LinTik-Linux-x86_64
+          path: Official-Release/Linux/*
+          if-no-files-found: error
+          retention-days: 14
+
+  windows:
+    name: Windows x64
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install OBS Studio
+        shell: pwsh
+        run: |
+          $obsDll = 'C:\Program Files\obs-studio\bin\64bit\obs.dll'
+          if (-not (Test-Path $obsDll)) {
+            winget install --id OBSProject.OBSStudio --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+          }
+          if (-not (Test-Path $obsDll)) {
+            throw "OBS Studio installation was not found at the expected path."
+          }
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build plugin
+        shell: pwsh
+        run: |
+          & .\Windows\build.ps1
+          if ($LASTEXITCODE -ne 0) { throw "Windows build failed." }
+
+      - name: Package portable plugin
+        shell: pwsh
+        run: |
+          $source = Join-Path $env:GITHUB_WORKSPACE 'Windows\dist\tiklite'
+          $archive = Join-Path $env:GITHUB_WORKSPACE 'Windows\dist\LinTik-Windows-x64.zip'
+          if (-not (Test-Path $source)) { throw "Build output not found: $source" }
+          Compress-Archive -Path $source -DestinationPath $archive -Force
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: LinTik-Windows-x64
+          path: Windows/dist/LinTik-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
