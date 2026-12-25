@@ -16,6 +16,7 @@
 #include <QScrollBar>
 #include <QSizeGrip>
 #include <QTextBrowser>
+#include <QTextDocument>
 #include <QTime>
 #include <QVBoxLayout>
 
@@ -310,7 +311,12 @@ bool StreamerHudController::toggleClickThrough()
 
 bool StreamerHudController::isClickThrough() const
 {
-    return view_ && view_->clickThrough();
+    if (view_)
+        return view_->clickThrough();
+
+    QSettings settings(QSettings::IniFormat, QSettings::UserScope,
+                       QStringLiteral("LinTik"), QStringLiteral("StreamerHUD"));
+    return settings.value(QStringLiteral("clickThrough"), false).toBool();
 }
 
 void StreamerHudController::shutdown()
