@@ -53,6 +53,7 @@ private:
 
     void onChatEvent(const QString &kind, const QString &user, const QString &text,
                      qint64 count, qint64 value);
+    void emitQueueSnapshot();
     bool playFile(const QString &filePath, QString *error);
     static QString titleFromPath(const QString &filePath);
 

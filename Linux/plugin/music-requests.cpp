@@ -6,6 +6,9 @@
 #include <obs.h>
 
 #include <QDir>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QDirIterator>
 #include <QFileDialog>
 #include <QFile>
@@ -86,6 +89,21 @@ QString MusicRequestManager::nowPlaying() const
     return nowPlaying_;
 }
 
+void MusicRequestManager::emitQueueSnapshot()
+{
+    QJsonArray snapshot;
+    for (const Request &request : queue_) {
+        QJsonObject item;
+        item.insert(QStringLiteral("user"), request.user);
+        item.insert(QStringLiteral("query"), request.query);
+        snapshot.append(item);
+    }
+    const QString payload = QString::fromUtf8(
+        QJsonDocument(snapshot).toJson(QJsonDocument::Compact));
+    EventBus::shared().emitChatEvent(QStringLiteral("music-queue"), {}, payload,
+                                     queue_.size(), 0);
+}
+
 void MusicRequestManager::onChatEvent(const QString &kind, const QString &user,
                                       const QString &text, qint64, qint64)
 {
@@ -123,6 +141,7 @@ void MusicRequestManager::onChatEvent(const QString &kind, const QString &user,
     userCooldowns_.insert(user, now);
     queue_.append({user, query, now});
     EventBus::shared().emitChatEvent(QStringLiteral("music-request"), user, query, 1, 0);
+    emitQueueSnapshot();
     emit queueChanged();
 }
 
@@ -237,6 +256,7 @@ bool MusicRequestManager::approve(int index, const QString &filePath, QString *e
 
     nowPlayingUser_ = request.user;
     queue_.removeAt(index);
+    emitQueueSnapshot();
     EventBus::shared().emitChatEvent(QStringLiteral("music"), request.user,
                                      nowPlaying_, 1, 0);
     emit playbackChanged(nowPlaying_, nowPlayingUser_);
@@ -249,6 +269,7 @@ void MusicRequestManager::reject(int index)
     if (index < 0 || index >= queue_.size())
         return;
     queue_.removeAt(index);
+    emitQueueSnapshot();
     emit queueChanged();
 }
 

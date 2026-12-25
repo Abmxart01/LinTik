@@ -38,7 +38,7 @@ QStringList cssWidgetNames()
 {
     return {QStringLiteral("Chat"), QStringLiteral("Gift alerts"),
             QStringLiteral("Follow alerts"), QStringLiteral("Counters"),
-            QStringLiteral("Now Playing")};
+            QStringLiteral("Now Playing"), QStringLiteral("Music Queue")};
 }
 
 QString cssKeyFor(const QString &name)
@@ -51,6 +51,8 @@ QString cssKeyFor(const QString &name)
         return QStringLiteral("counters");
     if (name == QStringLiteral("Now Playing"))
         return QStringLiteral("nowplaying");
+    if (name == QStringLiteral("Music Queue"))
+        return QStringLiteral("musicqueue");
     return QStringLiteral("chat");
 }
 
@@ -78,6 +80,11 @@ QString defaultCss()
         "color: #f2f5f8; font-size: 13px; font-weight: 700; }\n"
         ".lt-alert-gift { border-left: 3px solid #efc36c; }\n"
         ".lt-alert-follow { border-left: 3px solid #83d6a7; }\n"
+        ".lt-music-queue { position: fixed; top: 28px; right: 28px; width: 280px; "
+        "padding: 10px 12px; border-radius: 9px; background: rgba(13,17,23,.88); "
+        "color: #f2f5f8; font-size: 13px; }\n"
+        ".lt-music-queue ol { margin: 7px 0 0; padding-left: 22px; }\n"
+        ".lt-music-queue li { margin: 5px 0; overflow-wrap: anywhere; }\n"
         ".lt-muted { color: #99a4b1; font-size: 12px; }\n"
         "@keyframes lt-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }\n");
 }
@@ -101,7 +108,9 @@ QString previewHtml(const QString &css)
         "<div class='lt-alert lt-alert-gift'>GIFT · @supporter sent Rose ×5</div>"
         "<div class='lt-alert lt-alert-follow'>FOLLOW · @newviewer followed</div>"
         "<div class='lt-now-playing'>NOW PLAYING · Example Track</div>"
-        "<div class='lt-stats'>VIEWERS 128 · LIKES 24K</div></div>"
+        "<div class='lt-stats'>VIEWERS 128 · LIKES 24K</div>"
+        "<div class='lt-music-queue'><div class='lt-muted'>REQUEST QUEUE</div>"
+        "<ol><li>@viewer_01 — Example Track</li><li>@viewer_02 — Another Song</li></ol></div></div>"
         "</body></html>").arg(css);
 }
 
@@ -265,11 +274,12 @@ void OverlayServer::appendEvent(const QString &kind, const QString &user, const 
 {
     if (kind != QStringLiteral("chat") && kind != QStringLiteral("gift") &&
         kind != QStringLiteral("follow") && kind != QStringLiteral("share") &&
-        kind != QStringLiteral("stats") && kind != QStringLiteral("music") && kind != QStringLiteral("music-clear") &&
-        kind != QStringLiteral("music-request"))
+        kind != QStringLiteral("stats") && kind != QStringLiteral("music") &&
+        kind != QStringLiteral("music-clear") && kind != QStringLiteral("music-request") &&
+        kind != QStringLiteral("music-queue"))
         return;
 
-    if (kind == QStringLiteral("stats")) {
+    if (kind == QStringLiteral("stats") || kind == QStringLiteral("music-queue")) {
         for (int i = events_.size() - 1; i >= 0; --i) {
             if (events_.at(i).value(QStringLiteral("kind")).toString() == kind)
                 events_.removeAt(i);
@@ -395,6 +405,10 @@ color:#fff;font-weight:700;font-size:19px}
 border-radius:8px;background:rgba(13,17,23,.88);color:#f2f5f8;font-size:14px;font-weight:700}
 .lt-stats{position:fixed;top:28px;left:28px;display:flex;gap:12px;padding:8px 12px;
 border-radius:8px;background:rgba(13,17,23,.88);color:#f2f5f8;font-size:13px;font-weight:700}
+.lt-music-queue{position:fixed;top:28px;right:28px;width:280px;padding:10px 12px;
+border-radius:9px;background:rgba(13,17,23,.88);color:#f2f5f8;font-size:13px}
+.lt-music-queue ol{margin:7px 0 0;padding-left:22px}
+.lt-music-queue li{margin:5px 0;overflow-wrap:anywhere}
 .lt-muted{font-size:11px;color:#9ba7b4;letter-spacing:.08em;margin-bottom:7px}
 @keyframes lt-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 .lt-in{animation:lt-in .18s ease-out}
@@ -405,6 +419,7 @@ border-radius:8px;background:rgba(13,17,23,.88);color:#f2f5f8;font-size:13px;fon
 <div class="lt-overlay">
   <div id="lt-now-playing" class="lt-now-playing"></div>
   <div id="lt-stats" class="lt-stats"><span>VIEWERS <b id="lt-viewers">0</b></span><span>LIKES <b id="lt-likes">0</b></span></div>
+  <div id="lt-music-queue" class="lt-music-queue"><div class="lt-muted">REQUEST QUEUE</div><ol id="lt-music-queue-list"><li>No requests yet</li></ol></div>
   <div id="lt-chat-panel" class="lt-chat-panel">
     <div class="lt-muted">LIVE CHAT</div>
     <div id="lt-chat"></div>
@@ -419,6 +434,7 @@ border-radius:8px;background:rgba(13,17,23,.88);color:#f2f5f8;font-size:13px;fon
   const customStyle = document.getElementById('lt-custom-css');
   const viewers = document.getElementById('lt-viewers');
   const likes = document.getElementById('lt-likes');
+  const musicQueue = document.getElementById('lt-music-queue-list');
   let lastId = 0;
   let alertTimer = 0;
   const make = (tag, cls, text) => {
@@ -441,6 +457,21 @@ border-radius:8px;background:rgba(13,17,23,.88);color:#f2f5f8;font-size:13px;fon
       const number = value => new Intl.NumberFormat().format(Number(value || 0));
       viewers.textContent = number(event.count);
       likes.textContent = number(event.value);
+      return;
+    }
+    if (kind === 'music-queue') {
+      let requests = [];
+      try { requests = JSON.parse(String(event.text || '[]')); } catch (_) {}
+      musicQueue.replaceChildren();
+      if (!Array.isArray(requests) || requests.length === 0) {
+        musicQueue.appendChild(make('li', '', 'No requests yet'));
+      } else {
+        for (const request of requests.slice(0, 20)) {
+          const user = String(request.user || 'viewer');
+          const query = String(request.query || '');
+          musicQueue.appendChild(make('li', '', '@' + user + ' — ' + query));
+        }
+      }
       return;
     }
     if (kind === 'music') {
