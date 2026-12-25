@@ -1,40 +1,29 @@
 # LinTik
 
-LinTik is a community development fork of [TikLite](https://github.com/sergioregar/TikLite), an OBS Studio plugin for streaming to TikTok LIVE. The original project and its contributors are credited; this fork retains the upstream GNU GPL v3.0 licensing requirements.
+LinTik is a community development fork of [TikLite](https://github.com/sergioregar/TikLite), an OBS Studio plugin for TikTok LIVE. The original project and contributors are credited; this fork retains the upstream GNU GPL v3.0 licensing requirements.
 
-LinTik preserves the native OBS integration and Rust-based TikTok LIVE engine while adding streamer-focused tools.
+LinTik keeps the original native OBS integration and Rust TikTok LIVE engine while extending the streamer workflow.
 
-## Current development
+## Features in this development branch
 
-### TikTok LIVE integration
-
-The upstream streaming workflow remains the foundation:
-- Connect an eligible TikTok LIVE account through the browser sign-in flow.
-- Configure stream title, category, and available broadcast options.
-- Start and stop the TikTok LIVE room through OBS.
-- Read chat, gifts, and available live statistics in the OBS dock.
-
-### Private Streamer HUD
-
-The development branch adds a separate desktop chat HUD:
-- Displays incoming chat and supported gift, follow, and share events.
-- Uses the existing TikTok chat connection; it does not create a second connection.
-- Opens as a frameless, always-on-top desktop window.
-- Can be moved by dragging its header and resized from its lower-right grip.
-- Remembers its window position, size, and click-through preference.
-- Offers click-through mode from the OBS TikTok chat dock.
-
-The HUD is a separate desktop window, not a guaranteed capture-exclusion mechanism. OBS Display Capture may include it. Use Game Capture or configure capture sources appropriately when the HUD must remain outside the public stream.
+- **TikTok LIVE connection:** preserves the original browser sign-in, broadcast setup, live room management, and chat connection.
+- **Streamer HUD:** a separate always-on-top desktop window for chat, gifts, follows, shares, and live counters. The HUD can be moved, resized, and switched to native click-through mode. OBS Display Capture can still capture desktop windows; use a suitable capture source when the HUD must stay private.
+- **Public Overlay:** a local HTTP server at `http://127.0.0.1:37821/` serves a Browser Source overlay for chat, gift/follow alerts, viewer/like counters, and Now Playing. Open the TikTok chat dock's **Public Overlay URL** control to copy the URL.
+- **Custom CSS:** per-widget CSS editor with live preview, syntax highlighting, validation, and CSS import/export. External CSS resources and executable CSS expressions are blocked.
+- **Music Requests:** viewers can submit `!sr song name` or `!song song name` in chat. Requests enter a capped queue with per-user cooldowns. The streamer approves a request and plays a matching local audio file (or selects a file) through OBS's FFmpeg media source. Pause, resume, stop/skip, and volume controls are included. This implementation uses local audio files; it does not download or bypass DRM-protected music.
+- **OBS Automation:** configurable Gift, Follow, Share, and Music Request events can switch to a selected OBS scene.
 
 ## Build
 
-Build requirements and platform-specific instructions remain in the Windows/ and Linux/ directories.
+Windows x64: `Windows/build.ps1`
 
-The plugin's internal module and installation directory retain the tiklite identifier for compatibility with existing packaging and user configuration. OBS displays the product as **LinTik**.
+Linux x86_64: `Linux/build-linux.sh`
+
+The repository CI workflow builds both platforms and uploads portable artifacts for successful runs.
 
 ## Compatibility
 
-The upstream project targets OBS Studio 30–33 on Windows x64 and Linux x86_64. This fork must be built and tested against each target before a release is declared compatible.
+The upstream build scripts target OBS Studio 30–33 on Windows x64 and Linux x86_64. This development branch must pass its CI build and runtime verification before any release is described as tested.
 
 ## License and attribution
 
