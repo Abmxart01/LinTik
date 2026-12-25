@@ -58,16 +58,24 @@ QString defaultCss()
 {
     return QStringLiteral(
         "/* LinTik Public Overlay — customize each widget independently. */\n"
-        ".lt-overlay { position: fixed; right: 28px; bottom: 28px; width: 390px; "
-        "display: flex; flex-direction: column; gap: 10px; font-family: Arial, sans-serif; }\n"
-        ".lt-chat-panel { background: rgba(13, 17, 23, .82); border: 1px solid rgba(255,255,255,.12); "
+        ".lt-overlay { position: fixed; inset: 0; width: 100%; height: 100%; "
+        "pointer-events: none; font-family: Arial, sans-serif; }\n"
+        ".lt-chat-panel { position: fixed; right: 28px; bottom: 28px; width: min(390px, 90vw); "
+        "background: rgba(13, 17, 23, .82); border: 1px solid rgba(255,255,255,.12); "
         "border-radius: 10px; padding: 12px 14px; }\n"
         ".lt-chat-row { margin: 5px 0; color: #f2f5f8; font-size: 17px; line-height: 1.35; "
         "overflow-wrap: anywhere; }\n"
         ".lt-user { color: #8cc8ff; font-weight: 700; margin-right: 6px; }\n"
         ".lt-message { color: #f2f5f8; }\n"
-        ".lt-alert { padding: 12px 16px; border-radius: 9px; background: rgba(16,20,27,.90); "
+        ".lt-alert { position: fixed; top: 16%; left: 50%; transform: translateX(-50%); "
+        "padding: 12px 16px; border-radius: 9px; background: rgba(16,20,27,.90); "
         "color: white; font-weight: 700; font-size: 19px; animation: lt-enter .18s ease-out; }\n"
+        ".lt-now-playing { position: fixed; left: 28px; bottom: 28px; padding: 9px 13px; "
+        "border-radius: 8px; background: rgba(13,17,23,.88); color: #f2f5f8; "
+        "font-size: 14px; font-weight: 700; }\n"
+        ".lt-stats { position: fixed; top: 28px; left: 28px; display: flex; gap: 12px; "
+        "padding: 8px 12px; border-radius: 8px; background: rgba(13,17,23,.88); "
+        "color: #f2f5f8; font-size: 13px; font-weight: 700; }\n"
         ".lt-alert-gift { border-left: 3px solid #efc36c; }\n"
         ".lt-alert-follow { border-left: 3px solid #83d6a7; }\n"
         ".lt-muted { color: #99a4b1; font-size: 12px; }\n"
@@ -85,7 +93,7 @@ QString previewHtml(const QString &css)
         ".lt-user{color:#8cc8ff;font-weight:700;margin-right:6px}"
         ".lt-alert{margin-top:10px;padding:10px;border-radius:8px;background:#222a35;color:white}"
         "</style><style>%1</style></head><body>"
-        "<div class='lt-chat-panel'><div class='lt-muted'>LIVE CHAT PREVIEW</div>"
+        "<div class='lt-overlay'><div class='lt-chat-panel'><div class='lt-muted'>LIVE CHAT PREVIEW</div>"
         "<div class='lt-chat-row'><b class='lt-user'>@viewer_01</b>"
         "<span class='lt-message'>Halo bang, semangat live-nya!</span></div>"
         "<div class='lt-chat-row'><b class='lt-user'>@minecraft_id</b>"
@@ -93,7 +101,7 @@ QString previewHtml(const QString &css)
         "<div class='lt-alert lt-alert-gift'>GIFT · @supporter sent Rose ×5</div>"
         "<div class='lt-alert lt-alert-follow'>FOLLOW · @newviewer followed</div>"
         "<div class='lt-now-playing'>NOW PLAYING · Example Track</div>"
-        "<div class='lt-stats'>VIEWERS 128 · LIKES 24K</div>"
+        "<div class='lt-stats'>VIEWERS 128 · LIKES 24K</div></div>"
         "</body></html>").arg(css);
 }
 
@@ -369,20 +377,21 @@ QByteArray OverlayServer::makeOverlayHtml() const
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
 *{box-sizing:border-box}
-.lt-overlay{position:fixed;right:28px;bottom:28px;width:min(420px,90vw);display:flex;
-flex-direction:column;gap:10px;font-family:Arial,sans-serif}
-.lt-chat-panel{padding:12px 14px;border-radius:10px;background:rgba(13,17,23,.78);
-border:1px solid rgba(255,255,255,.10);max-height:55vh;overflow:hidden}
+.lt-overlay{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;font-family:Arial,sans-serif}
+.lt-chat-panel{position:fixed;right:28px;bottom:28px;width:min(420px,90vw);padding:12px 14px;
+border-radius:10px;background:rgba(13,17,23,.78);border:1px solid rgba(255,255,255,.10);
+max-height:55vh;overflow:hidden}
 .lt-chat-row{margin:5px 0;color:#f2f5f8;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
 .lt-user{font-weight:700;color:#8cc8ff;margin-right:6px}
-.lt-alert{display:none;padding:12px 16px;border-radius:9px;background:rgba(16,20,27,.90);
+.lt-alert{display:none;position:fixed;top:16%;left:50%;transform:translateX(-50%);
+padding:12px 16px;border-radius:9px;background:rgba(16,20,27,.90);
 color:#fff;font-weight:700;font-size:19px}
 .lt-alert-gift{border-left:3px solid #efc36c}
 .lt-alert-follow{border-left:3px solid #83d6a7}
-.lt-now-playing{display:none;padding:9px 13px;border-radius:8px;background:rgba(13,17,23,.88);
-color:#f2f5f8;font-size:14px;font-weight:700}
-.lt-stats{display:flex;gap:12px;padding:8px 12px;border-radius:8px;background:rgba(13,17,23,.88);
-color:#f2f5f8;font-size:13px;font-weight:700}
+.lt-now-playing{display:none;position:fixed;left:28px;bottom:28px;padding:9px 13px;
+border-radius:8px;background:rgba(13,17,23,.88);color:#f2f5f8;font-size:14px;font-weight:700}
+.lt-stats{position:fixed;top:28px;left:28px;display:flex;gap:12px;padding:8px 12px;
+border-radius:8px;background:rgba(13,17,23,.88);color:#f2f5f8;font-size:13px;font-weight:700}
 .lt-muted{font-size:11px;color:#9ba7b4;letter-spacing:.08em;margin-bottom:7px}
 @keyframes lt-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 .lt-in{animation:lt-in .18s ease-out}
