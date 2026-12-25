@@ -360,7 +360,7 @@ QByteArray OverlayServer::makeEventsJson(qint64 since) const
 
 QByteArray OverlayServer::makeOverlayHtml() const
 {
-    const QString html = QStringLiteral(R"HTML(<!doctype html>
+    const QString html = QString::fromUtf8(R"HTML(<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -386,7 +386,7 @@ color:#f2f5f8;font-size:13px;font-weight:700}
 .lt-muted{font-size:11px;color:#9ba7b4;letter-spacing:.08em;margin-bottom:7px}
 @keyframes lt-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 .lt-in{animation:lt-in .18s ease-out}
-)HTML") + combinedCss() + QStringLiteral(R"HTML(
+)HTML") + combinedCss() + QString::fromUtf8(R"HTML(
 </style>
 </head>
 <body>
