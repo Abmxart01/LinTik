@@ -330,6 +330,9 @@ void OverlayServer::handleSocket(QTcpSocket *socket)
     } else if (path == QStringLiteral("/") || path == QStringLiteral("/overlay")) {
         body = makeOverlayHtml();
         contentType = "text/html; charset=utf-8";
+    } else if (path == QStringLiteral("/style.css")) {
+        body = combinedCss().toUtf8();
+        contentType = "text/css; charset=utf-8";
     } else if (path == QStringLiteral("/events")) {
         const QUrlQuery query(target);
         bool ok = false;
@@ -413,6 +416,7 @@ border-radius:8px;background:rgba(13,17,23,.88);color:#f2f5f8;font-size:13px;fon
   const chat = document.getElementById('lt-chat');
   const alertBox = document.getElementById('lt-alert');
   const nowPlaying = document.getElementById('lt-now-playing');
+  const customStyle = document.getElementById('lt-custom-css');
   const viewers = document.getElementById('lt-viewers');
   const likes = document.getElementById('lt-likes');
   let lastId = 0;
@@ -462,6 +466,12 @@ border-radius:8px;background:rgba(13,17,23,.88);color:#f2f5f8;font-size:13px;fon
       alertTimer = window.setTimeout(() => { alertBox.style.display = 'none'; }, 5000);
     }
   }
+  async function pollCss() {
+    try {
+      const response = await fetch('/style.css?ts=' + Date.now(), {cache:'no-store'});
+      if (response.ok) customStyle.textContent = await response.text();
+    } catch (_) { /* CSS remains at its last valid value. */ }
+  }
   async function poll() {
     try {
       const response = await fetch('/events?since=' + lastId, {cache:'no-store'});
@@ -474,7 +484,9 @@ border-radius:8px;background:rgba(13,17,23,.88);color:#f2f5f8;font-size:13px;fon
     } catch (_) { /* OBS Browser Source retries on the next poll. */ }
   }
   poll();
+  pollCss();
   window.setInterval(poll, 350);
+  window.setInterval(pollCss, 1500);
 })();
 </script>
 </body>
@@ -685,7 +697,7 @@ void OverlayServer::showEditor(QWidget *parent)
                 preview->setHtml(previewHtml(editor->toPlainText()));
             });
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    connect(buttons, &QDialogButtonBox::accepted, &dialog, [this, &dialog, editor, currentWidget]() {
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, [this, &dialog, editor, &currentWidget]() {
         const QString css = editor->toPlainText();
         const QString validationError = cssValidationError(css);
         if (!validationError.isEmpty()) {
