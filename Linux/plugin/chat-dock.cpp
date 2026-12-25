@@ -1,6 +1,7 @@
 #include "chat-dock.hpp"
 #include "event-bus.hpp"
 #include "obs-service.hpp"
+#include "overlay-server.hpp"
 #include "streamer-hud.hpp"
 #include "task-pool.hpp"
 #include "tiklite-ffi.h"
@@ -158,7 +159,27 @@ void ChatDockWidget::buildLayout()
                                             : QStringLiteral("Pass clicks: Off"));
     });
     hudRow->addWidget(clickThroughButton);
-    root->addLayout(hudRow);
+    auto *overlayRow = new QHBoxLayout();
+    overlayRow->setContentsMargins(0, 0, 0, 2);
+    overlayRow->setSpacing(6);
+
+    auto *overlayButton = new QPushButton(QStringLiteral("Public Overlay URL"), this);
+    overlayButton->setToolTip(QStringLiteral("Start the local Browser Source overlay and copy its URL."));
+    overlayButton->setCursor(Qt::PointingHandCursor);
+    connect(overlayButton, &QPushButton::clicked, this, [this]() {
+        OverlayServer::shared().showSetup(this);
+    });
+    overlayRow->addWidget(overlayButton);
+
+    auto *cssButton = new QPushButton(QStringLiteral("Custom CSS"), this);
+    cssButton->setToolTip(QStringLiteral("Edit public overlay CSS independently for each widget."));
+    cssButton->setCursor(Qt::PointingHandCursor);
+    connect(cssButton, &QPushButton::clicked, this, [this]() {
+        OverlayServer::shared().showEditor(this);
+    });
+    overlayRow->addWidget(cssButton);
+    overlayRow->addStretch();
+    root->addLayout(overlayRow);
 
     // Pure Qt6 chat feed (hard-capped at 250 lines to keep memory usage flat)
     chatFeed_ = new QTextBrowser(this);
