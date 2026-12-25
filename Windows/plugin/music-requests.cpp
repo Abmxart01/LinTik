@@ -111,6 +111,7 @@ void MusicRequestManager::onChatEvent(const QString &kind, const QString &user,
 
     userCooldowns_.insert(user, now);
     queue_.append({user, query, now});
+    EventBus::shared().emitChatEvent(QStringLiteral("music-request"), user, query, 1, 0);
     emit queueChanged();
 }
 
@@ -243,6 +244,7 @@ void MusicRequestManager::skip()
 {
     if (musicSource_)
         obs_source_media_stop(musicSource_);
+    EventBus::shared().emitChatEvent(QStringLiteral("music-clear"), {}, {}, 0, 0);
     nowPlaying_.clear();
     nowPlayingUser_.clear();
     emit playbackChanged({}, {});
