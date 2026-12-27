@@ -3,13 +3,16 @@
 const $ = id => document.getElementById(id);
 const token = location.hash.slice(1) || sessionStorage.getItem('lintik-token') || '';
 if (location.hash) { sessionStorage.setItem('lintik-token', token); history.replaceState(null, '', '/editor'); }
-const TYPES = ['chat', 'gift', 'follow', 'likes', 'viewers', 'player', 'queue', 'nowplaying'];
+const TYPES = ['chat', 'gift', 'follow', 'likes', 'viewers', 'player', 'queue', 'nowplaying', 'donation', 'goal', 'leaderboard'];
 const SETTINGS = {
   chat: [['max_messages', 'Max messages', 12], ['ttl_sec', 'Hide after (s, 0 = never)', 0], ['show_gifts', 'Show gifts (true/false)', 'true'], ['show_avatar', 'Show avatar (true/false)', 'true']],
   gift: [['duration_sec', 'Duration (s)', 5], ['min_coins', 'Minimum coins', 0]],
   follow: [['duration_sec', 'Duration (s)', 5]],
   likes: [['label', 'Label', 'Likes']], viewers: [['label', 'Label', 'Viewers']],
-  queue: [['max_items', 'Max items', 5]], player: [], nowplaying: []
+  queue: [['max_items', 'Max items', 5]], player: [], nowplaying: [],
+  donation: [['duration_sec', 'Duration (s)', 7], ['min_amount', 'Minimum amount (Rp)', 0], ['show_message', 'Show message (true/false)', 'true']],
+  goal: [['kind', 'Count (donation/coins/follows/likes)', 'donation'], ['target', 'Target', 100000], ['label', 'Label', 'Target']],
+  leaderboard: [['kind', 'Rank by (donation/coins)', 'donation'], ['max_items', 'Max items', 5], ['label', 'Label', '']]
 };
 let cfg, name, selected, dirty = false, scale = 1;
 
@@ -205,7 +208,7 @@ $('add').onclick = () => {
 };
 for (const b of document.querySelectorAll('[data-test]')) b.onclick = () => {
   const kind = b.dataset.test;
-  $('preview').contentWindow.postMessage({ event: { kind, user: 'Preview viewer', text: kind === 'gift' ? 'Rose' : 'This is a preview message', count: 5, value: 5 } }, location.origin);
+  $('preview').contentWindow.postMessage({ event: { kind, user: 'Preview viewer', text: kind === 'gift' ? 'Rose' : 'This is a preview message', count: 5, value: kind === 'donation' ? 25000 : 5 } }, location.origin);
 };
 
 async function save() {

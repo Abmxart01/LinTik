@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Event {
-    /// chat, gift, follow, share, join, like, system
+    /// chat, gift, follow, share, join, like, system, donation (value in rupiah)
     pub kind: String,
     pub user: String,
     pub handle: String,
@@ -46,7 +46,7 @@ impl Default for Widget {
     }
 }
 
-pub const WIDGET_TYPES: &[&str] = &["chat", "gift", "follow", "likes", "viewers", "player", "queue", "nowplaying"];
+pub const WIDGET_TYPES: &[&str] = &["chat", "gift", "follow", "likes", "viewers", "player", "queue", "nowplaying", "donation", "goal", "leaderboard"];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -76,6 +76,9 @@ impl Default for Profile {
                 w("nowplaying", 40, 1760, 620, 100),
                 Widget { visible: false, ..w("queue", 700, 1100, 340, 420) },
                 Widget { visible: false, ..w("player", 700, 1560, 340, 180) },
+                w("donation", 40, 560, 620, 200),
+                Widget { visible: false, ..w("goal", 40, 150, 620, 90) },
+                Widget { visible: false, ..w("leaderboard", 700, 260, 340, 360) },
             ],
         }
     }

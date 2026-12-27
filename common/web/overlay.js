@@ -21,6 +21,13 @@ const THEMES = {
 .viewer-counter,.like-counter{display:inline-block;background:rgba(14,16,20,.72);border-radius:6px;padding:10px 16px;font-weight:700}
 .now-playing,.music-player,.music-queue{background:rgba(14,16,20,.78);border-radius:6px;padding:12px 16px}
 .music-queue ol{margin:6px 0 0;padding-left:1.4em}
+.donation-notification{background:rgba(14,16,20,.9);border-left:6px solid #f2b84b;border-radius:6px;padding:14px 18px}
+.donation-amount{font-weight:700;color:#f2b84b}
+.donation-message{overflow-wrap:anywhere}
+.goal-bar,.leaderboard{background:rgba(14,16,20,.78);border-radius:6px;padding:10px 16px}
+.goal-track{height:16px;background:#2a2e37;border-radius:8px;overflow:hidden;margin-top:6px}
+.goal-fill{height:100%;background:#4fb8a3}
+.leaderboard ol{margin:6px 0 0;padding-left:1.4em}
 .muted{opacity:.65;font-size:.75em}`,
   minimal: `
 :host{font:28px/1.3 system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000,0 0 2px #000}
@@ -29,12 +36,15 @@ const THEMES = {
 .chat-username{font-weight:700;margin-right:8px}
 .chat-message{display:flex}
 .chat-message>div{min-width:0;overflow-wrap:anywhere}
-.music-queue ol{margin:0;padding-left:1.4em}
+.music-queue ol,.leaderboard ol{margin:0;padding-left:1.4em}
+.goal-track{height:12px;background:#0008}
+.goal-fill{height:100%;background:#fff}
 .muted{opacity:.7;font-size:.75em}`,
   none: ''
 };
 
 let config, profile, music = { queue: [], now: null }, stats = { viewers: 0, likes: 0 };
+let session = { rupiah: 0, coins: 0, follows: 0, top_rupiah: [], top_coins: [] };
 const widgets = new Map();
 
 function el(tag, cls, text) {
@@ -43,6 +53,8 @@ function el(tag, cls, text) {
   if (text !== undefined) e.textContent = text;
   return e;
 }
+const rupiah = n => 'Rp' + Number(n).toLocaleString('id-ID');
+const amount = (kind, n) => kind === 'donation' ? rupiah(n) : Number(n).toLocaleString('id-ID') + (kind === 'coins' ? ' coins' : '');
 const opt = (w, k, d) => (w.settings && w.settings[k] !== undefined && w.settings[k] !== '' ? w.settings[k] : d);
 
 function themeCss(name) {
@@ -94,6 +106,23 @@ function render(item) {
     box.append(el('div', 'muted', music.paused ? 'Paused' : 'Now playing'), el('div', 'music-title', music.now?.title ?? 'Song title'));
     if (type === 'player') box.append(el('div', 'muted', music.now ? `Requested by ${music.now.user}` : ''));
     body.replaceChildren(box);
+  } else if (type === 'goal') {
+    const kind = opt(w, 'kind', 'donation');
+    const have = kind === 'likes' ? stats.likes : session[kind === 'donation' ? 'rupiah' : kind] ?? 0;
+    const target = Math.max(1, Number(opt(w, 'target', kind === 'donation' ? 100000 : 100)) || 1);
+    const box = el('div', 'goal-bar'), track = el('div', 'goal-track'), fill = el('div', 'goal-fill');
+    fill.style.width = Math.min(100, 100 * have / target) + '%';
+    track.append(fill);
+    box.append(el('div', 'goal-label', `${opt(w, 'label', 'Target')}: ${amount(kind, have)} / ${amount(kind, target)}`), track);
+    body.replaceChildren(box);
+  } else if (type === 'leaderboard') {
+    const kind = opt(w, 'kind', 'donation');
+    const list = (kind === 'coins' ? session.top_coins : session.top_rupiah).slice(0, Number(opt(w, 'max_items', 5)) || 5);
+    const box = el('div', 'leaderboard'), ol = el('ol');
+    for (const s of list) ol.append(el('li', '', `${s.name} ${amount(kind, s.amount)}`));
+    box.append(el('div', 'muted', opt(w, 'label', kind === 'coins' ? 'Top gifters' : 'Top donators')), ol);
+    if (!list.length) box.append(el('div', 'muted', 'No one yet'));
+    body.replaceChildren(box);
   } else if (type === 'queue') {
     const box = el('div', 'music-queue'), ol = el('ol');
     for (const s of music.queue.slice(0, Number(opt(w, 'max_items', 5)))) ol.append(el('li', '', `${s.title} (${s.user})`));
@@ -143,6 +172,12 @@ function live(ev) {
     if (item.type === 'chat' && (ev.kind === 'chat' || (ev.kind === 'gift' && String(opt(item.w, 'show_gifts', true)) !== 'false'))) chatLine(item, ev);
     else if (item.type === 'gift' && ev.kind === 'gift' && ev.value >= Number(opt(item.w, 'min_coins', 0)))
       alert(item, el('div', 'gift-notification', `${ev.user} sent ${ev.text} x${ev.count}`));
+    else if (item.type === 'donation' && ev.kind === 'donation' && ev.value >= Number(opt(item.w, 'min_amount', 0))) {
+      const box = el('div', 'donation-notification');
+      box.append(el('div', 'donation-name', ev.user), el('div', 'donation-amount', rupiah(ev.value)));
+      if (ev.text && String(opt(item.w, 'show_message', true)) !== 'false') box.append(el('div', 'donation-message', ev.text));
+      alert(item, box);
+    }
     else if (item.type === 'follow' && ev.kind === 'follow')
       alert(item, el('div', 'follow-notification', `${ev.user} followed`));
   }
@@ -152,7 +187,7 @@ function refresh(type) { for (const i of widgets.values()) if (type.includes(i.t
 
 async function load() {
   const s = await (await fetch('/api/state', { cache: 'no-store' })).json();
-  config = s.overlay; music = s.music; stats = s.stats;
+  config = s.overlay; music = s.music; stats = s.stats; session = s.session;
   build();
 }
 
@@ -173,7 +208,8 @@ src.addEventListener('notice', e => {
   for (const item of widgets.values()) if (item.type === 'chat') chatLine(item, { kind: 'notice', user: 'Music', text, avatar: '' });
 });
 src.addEventListener('music', e => { music = JSON.parse(e.data); refresh(['nowplaying', 'player', 'queue']); });
-src.addEventListener('stats', e => { stats = JSON.parse(e.data); refresh(['viewers', 'likes']); });
+src.addEventListener('stats', e => { stats = JSON.parse(e.data); refresh(['viewers', 'likes', 'goal']); });
+src.addEventListener('session', e => { session = JSON.parse(e.data); refresh(['goal', 'leaderboard']); });
 src.addEventListener('config', () => { if (!editing) load(); });
 src.addEventListener('reset', () => { for (const i of widgets.values()) { clearTimeout(i.timer); i.timer = 0; i.pending = []; i.body.replaceChildren(); render(i); } load(); });
 })();

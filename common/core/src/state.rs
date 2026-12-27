@@ -1,4 +1,5 @@
 //! Persistent LinTik settings plus runtime state, and the JSON command dispatcher.
+use crate::donate::{self, DonationConfig, Session};
 use crate::model::{Event, OverlayConfig, Snapshot};
 use crate::music::{self, Music, MusicConfig, Track};
 use crate::rules::{self, Action, Rule};
@@ -15,6 +16,7 @@ pub struct Settings {
     pub overlay: OverlayConfig,
     pub music: MusicConfig,
     pub rules: Vec<Rule>,
+    pub donation: DonationConfig,
     /// Owned by the UI (private HUD, chat dock). Never served over HTTP.
     pub ui: Value,
     pub port: u16,
@@ -29,6 +31,7 @@ pub struct State {
     pub rules: rules::Engine,
     pub viewers: i64,
     pub likes: i64,
+    pub session: Session,
 }
 
 pub fn lock() -> MutexGuard<'static, State> {
@@ -85,6 +88,9 @@ pub fn load_file(path: &Path) -> Settings {
     if s.token.len() < 16 {
         s.token = random_token();
     }
+    if s.donation.secret.len() < 16 {
+        s.donation.secret = random_token();
+    }
     if s.port == 0 {
         s.port = 4747;
     }
@@ -110,6 +116,9 @@ impl State {
         for ev in &snap.events {
             server::publish("live", &json!(ev));
             actions.extend(self.rules.on_event(&self.settings.rules, ev, at));
+            if !ev.test {
+                self.session.record(ev);
+            }
             if ev.kind == "chat" {
                 if let Some(n) = self.music.handle_chat(&self.settings.music, &ev.user, &ev.handle, &ev.text, at) {
                     server::publish("notice", &json!({ "text": n }));
@@ -126,10 +135,17 @@ impl State {
             }
             actions.extend(self.rules.on_totals(&self.settings.rules, snap.total_likes, snap.viewer_count, at));
         }
+        if snap.events.iter().any(|e| !e.test && matches!(e.kind.as_str(), "gift" | "follow" | "donation")) {
+            self.publish_session();
+        }
         if queue_before != self.music.queue.len() {
             self.publish_music();
         }
         json!({ "actions": actions, "notices": notices })
+    }
+
+    pub fn publish_session(&self) {
+        server::publish("session", &self.session.view());
     }
 
     pub fn reset_session(&mut self) {
@@ -173,13 +189,17 @@ pub fn dispatch(c: Value) -> Result<Value, String> {
             return Ok(Value::Null);
         }
         "server_start" => {
-            crate::pear::start();
+            crate::aeri::start();
+            let donation = lock().settings.donation.clone();
+            // A busy webhook port must not stop the overlay server.
+            let _ = donate::apply(&donation);
             let port = lock().settings.port;
             let actual = server::start(port)?;
             return Ok(json!({ "port": actual }));
         }
         "server_stop" => {
-            crate::pear::stop();
+            crate::aeri::stop();
+            donate::stop();
             server::stop();
             return Ok(Value::Null);
         }
@@ -263,13 +283,35 @@ pub fn dispatch(c: Value) -> Result<Value, String> {
         }
         "validate_css" => json!(css::validate(arg_str(&c, "css"))),
         "music_view" => s.music.view(),
-        "pear_poll" => json!({ "notices": crate::pear::take_notices() }),
-        "pear_control" => {
-            let handled = s.settings.music.source == "pear";
+        "poll" => json!({ "notices": crate::aeri::take_notices(), "inbox": donate::take_inbox() }),
+        "player_control" => {
+            let handled = s.settings.music.source == "aeri";
             if handled {
-                crate::pear::control(arg_str(&c, "action"));
+                crate::aeri::control(arg_str(&c, "action"));
             }
             json!({ "handled": handled })
+        }
+        "set_donation" => {
+            let port = c.get("port").and_then(Value::as_u64).unwrap_or(0);
+            if !(1024..=65535).contains(&port) || port as u16 == s.settings.port {
+                return Err("Donation port must be 1024-65535 and differ from the overlay port".into());
+            }
+            s.settings.donation.enabled = c.get("enabled").and_then(Value::as_bool).unwrap_or(false);
+            s.settings.donation.port = port as u16;
+            if c.get("new_secret").and_then(Value::as_bool).unwrap_or(false) {
+                s.settings.donation.secret = random_token();
+            }
+            s.save()?;
+            let cfg = s.settings.donation.clone();
+            // The listener thread takes the state lock, so release it before joining.
+            drop(s);
+            donate::apply(&cfg)?;
+            return Ok(Value::Null);
+        }
+        "reset_totals" => {
+            s.session = Session::default();
+            s.publish_session();
+            Value::Null
         }
         "music_search" => json!(music::search(&s.music.library, arg_str(&c, "query"), 30)),
         "music_add" => {

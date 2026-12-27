@@ -99,7 +99,7 @@ fn reply_json(s: &mut TcpStream, status: &str, v: Value) -> std::io::Result<()> 
 fn overlay_state() -> Value {
     let s = state::lock();
     json!({ "overlay": s.settings.overlay, "music": s.music.public_view(),
-        "stats": { "viewers": s.viewers, "likes": s.likes } })
+        "stats": { "viewers": s.viewers, "likes": s.likes }, "session": s.session.view() })
 }
 
 fn handle(mut stream: TcpStream, stopping: &AtomicBool) -> std::io::Result<()> {

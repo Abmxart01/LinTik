@@ -77,7 +77,7 @@ private:
     QTimer pollTimer_;
     QTimer retryTimer_;
     QTimer playerTimer_;
-    QTimer pearTimer_;
+    QTimer backgroundTimer_;
     QElapsedTimer playerClock_;
     QHash<QString, QPointer<QTimer>> reverts_;
     std::deque<QJsonObject> history_;

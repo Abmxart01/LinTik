@@ -1,6 +1,7 @@
 #include "chat-view.hpp"
 #include "hub.hpp"
 
+#include <QLocale>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFile>
@@ -34,6 +35,9 @@ QString ChatView::lineHtml(const QJsonObject &e, bool highlighted, bool timestam
                    .arg(user, text)
                    .arg(e.value(QStringLiteral("count")).toInteger(1))
                    .arg(e.value(QStringLiteral("value")).toInteger());
+    else if (kind == QStringLiteral("donation"))
+        body = QStringLiteral("<b style='color:#f2b84b'>%1</b> donated <b>Rp%2</b> %3")
+                   .arg(user, QLocale(QLocale::Indonesian).toString(e.value(QStringLiteral("value")).toInteger()), text);
     else if (kind == QStringLiteral("follow"))
         body = QStringLiteral("<b style='color:#4fb8a3'>%1</b> followed").arg(user);
     else if (kind == QStringLiteral("share"))
@@ -177,7 +181,7 @@ bool ChatView::accepts(const QJsonObject &e) const
             return false;
         break;
     case 2:
-        if (kind != QStringLiteral("gift"))
+        if (kind != QStringLiteral("gift") && kind != QStringLiteral("donation"))
             return false;
         break;
     case 3:

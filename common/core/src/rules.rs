@@ -2,7 +2,7 @@ use crate::model::Event;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-pub const TRIGGERS: &[&str] = &["chat", "gift", "follow", "share", "like_milestone", "viewers_reach",
+pub const TRIGGERS: &[&str] = &["chat", "gift", "donation", "follow", "share", "like_milestone", "viewers_reach",
     "stream_started", "stream_stopped", "record_started", "record_stopped"];
 pub const ACTIONS: &[&str] = &["switch_scene", "show_source", "hide_source", "toggle_source",
     "set_volume", "mute", "unmute", "restart_media", "play_sound"];
@@ -67,7 +67,7 @@ impl Engine {
             let text_ok = r.matches.is_empty() || ev.text.to_lowercase().contains(&r.matches.to_lowercase());
             let ok = match ev.kind.as_str() {
                 "chat" => text_ok,
-                "gift" => text_ok && ev.value >= r.threshold,
+                "gift" | "donation" => text_ok && ev.value >= r.threshold,
                 "follow" | "share" => true,
                 _ => false,
             };

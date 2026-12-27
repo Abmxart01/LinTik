@@ -25,9 +25,11 @@ pub struct Request {
 #[serde(default)]
 pub struct MusicConfig {
     pub enabled: bool,
-    /// "library" (local files) or "pear" (Pear Desktop / YouTube Music).
+    /// "library" (local files) or "aeri" (Aeri, a YouTube Music client).
     pub source: String,
-    pub pear_port: u16,
+    pub youtube_api_key: String,
+    /// Aeri: cut the current song for a request, unless it is itself a request.
+    pub interrupt: bool,
     pub request_command: String,
     pub cancel_command: String,
     pub library_dir: String,
@@ -50,7 +52,8 @@ impl Default for MusicConfig {
         Self {
             enabled: true,
             source: "library".into(),
-            pear_port: 26538,
+            youtube_api_key: String::new(),
+            interrupt: true,
             request_command: "!play".into(),
             cancel_command: "!cancel".into(),
             library_dir: String::new(),
@@ -180,9 +183,9 @@ impl Music {
         if self.queue.iter().filter(|r| r.handle == key).count() >= cfg.per_user_limit {
             return Err("you reached your request limit".into());
         }
-        // Pear Desktop searches later, off the chat thread, once the request is approved.
-        let track = if cfg.source == "pear" {
-            Track { title: query.to_string(), uri: format!("{}{}", crate::pear::PREFIX, query.to_lowercase()) }
+        // Aeri requests are searched later, off the chat thread, once the request is approved.
+        let track = if cfg.source == "aeri" {
+            Track { title: query.to_string(), uri: format!("{}{}", crate::aeri::PREFIX, query.to_lowercase()) }
         } else {
             search(&self.library, query, 1).first().map(|t| (*t).clone()).ok_or("song not found")?
         };
@@ -235,10 +238,10 @@ impl Music {
             self.history.truncate(HISTORY_MAX);
         }
         self.paused = false;
-        if cfg.source == "pear" {
+        if cfg.source == "aeri" {
             return None;
         }
-        if let Some(i) = self.queue.iter().position(|r| r.approved && !r.track.uri.starts_with(crate::pear::PREFIX)) {
+        if let Some(i) = self.queue.iter().position(|r| r.approved && !r.track.uri.starts_with(crate::aeri::PREFIX)) {
             self.now = Some(self.queue.remove(i));
         } else if let Some(list) = cfg.playlists.get(&cfg.autoplay_playlist).filter(|l| !l.is_empty()) {
             let track = list[self.autoplay_pos % list.len()].clone();

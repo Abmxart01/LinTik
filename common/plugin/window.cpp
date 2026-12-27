@@ -314,7 +314,7 @@ QWidget *MainWindow::musicPage()
     l->addWidget(now);
     l->addLayout(row({button(QStringLiteral("Play / Pause"), this, []() {
                           Hub &h = Hub::shared();
-                          if (settings().value(QStringLiteral("music")).toObject().value(QStringLiteral("source")).toString() == QStringLiteral("pear")
+                          if (settings().value(QStringLiteral("music")).toObject().value(QStringLiteral("source")).toString() == QStringLiteral("aeri")
                               || call("music_view").toObject().value(QStringLiteral("now")).isObject())
                               h.togglePause();
                           else
@@ -322,7 +322,7 @@ QWidget *MainWindow::musicPage()
                       }),
                       button(QStringLiteral("Skip"), this, []() { Hub::shared().skip(); }),
                       button(QStringLiteral("Stop"), this, []() {
-                          call("pear_control", {{QStringLiteral("action"), QStringLiteral("pause")}});
+                          call("player_control", {{QStringLiteral("action"), QStringLiteral("pause")}});
                           Hub::shared().stopMusic();
                       })}));
 
@@ -376,11 +376,12 @@ QWidget *MainWindow::musicPage()
     auto *enabled = check(QStringLiteral("Accept requests from chat"), m.value(QStringLiteral("enabled")).toBool(true));
     auto *approval = check(QStringLiteral("I approve each request"), m.value(QStringLiteral("require_approval")).toBool(true));
     auto *monitor = check(QStringLiteral("Monitor in my headphones"), m.value(QStringLiteral("monitor")).toBool());
-    auto *pear = check(QStringLiteral("Send requests to Pear Desktop (YouTube Music) instead of the local folder"),
-                       m.value(QStringLiteral("source")).toString() == QStringLiteral("pear"));
-    auto *pearPort = new QSpinBox();
-    pearPort->setRange(1, 65535);
-    pearPort->setValue(m.value(QStringLiteral("pear_port")).toInt(26538));
+    auto *aeri = check(QStringLiteral("Play requests in Aeri (YouTube Music) instead of the local folder"),
+                       m.value(QStringLiteral("source")).toString() == QStringLiteral("aeri"));
+    auto *apiKey = new QLineEdit(m.value(QStringLiteral("youtube_api_key")).toString());
+    apiKey->setEchoMode(QLineEdit::Password);
+    auto *interrupt = check(QStringLiteral("Start requests at once (never cuts another viewer's request)"),
+                            m.value(QStringLiteral("interrupt")).toBool(true));
     auto *command = new QLineEdit(m.value(QStringLiteral("request_command")).toString());
     auto *cancel = new QLineEdit(m.value(QStringLiteral("cancel_command")).toString());
     auto *cooldown = spin(0, 3600, m.value(QStringLiteral("cooldown_sec")).toInt());
@@ -401,8 +402,9 @@ QWidget *MainWindow::musicPage()
     auto save = [=](const QJsonObject *playlists) {
         QJsonObject cfg = settings().value(QStringLiteral("music")).toObject();
         cfg[QStringLiteral("enabled")] = enabled->isChecked();
-        cfg[QStringLiteral("source")] = pear->isChecked() ? QStringLiteral("pear") : QStringLiteral("library");
-        cfg[QStringLiteral("pear_port")] = pearPort->value();
+        cfg[QStringLiteral("source")] = aeri->isChecked() ? QStringLiteral("aeri") : QStringLiteral("library");
+        cfg[QStringLiteral("youtube_api_key")] = apiKey->text().trimmed();
+        cfg[QStringLiteral("interrupt")] = interrupt->isChecked();
         cfg[QStringLiteral("require_approval")] = approval->isChecked();
         cfg[QStringLiteral("monitor")] = monitor->isChecked();
         cfg[QStringLiteral("request_command")] = command->text().trimmed();
@@ -504,10 +506,11 @@ QWidget *MainWindow::musicPage()
     l->addWidget(enabled);
     l->addWidget(approval);
     l->addWidget(monitor);
-    l->addWidget(pear);
-    l->addWidget(label(QStringLiteral("Unofficial app, use at your own risk. In Pear Desktop, enable the API Server plugin, set its hostname to 127.0.0.1, and start playing a song."), "hint"));
+    l->addWidget(aeri);
+    l->addWidget(interrupt);
+    l->addWidget(label(QStringLiteral("Unofficial app, use at your own risk. Turn on Aeri's remote control and add a YouTube Data API key."), "hint"));
     auto *form = new QFormLayout();
-    form->addRow(QStringLiteral("Pear Desktop port"), pearPort);
+    form->addRow(QStringLiteral("YouTube API key"), apiKey);
     form->addRow(QStringLiteral("Request command"), command);
     form->addRow(QStringLiteral("Cancel command"), cancel);
     form->addRow(QStringLiteral("Cooldown (seconds)"), cooldown);
@@ -563,7 +566,8 @@ QWidget *MainWindow::alertsPage()
     l->addWidget(label(QStringLiteral("Visual alerts appear on the public overlay. Sounds play as the OBS source \"LinTik Sounds\"."), "hint"));
 
     struct Kind { const char *id; const char *title; const char *rule; };
-    for (const Kind k : {Kind{"gift", "Gift alert", "Alert sound: gift"}, Kind{"follow", "Follow alert", "Alert sound: follow"}}) {
+    for (const Kind k : {Kind{"gift", "Gift alert", "Alert sound: gift"}, Kind{"follow", "Follow alert", "Alert sound: follow"},
+                        Kind{"donation", "Donation alert", "Alert sound: donation"}}) {
         const QString type = QString::fromLatin1(k.id), ruleName = QString::fromLatin1(k.rule);
         const QJsonObject overlay = overlayConfig();
         QJsonObject widget;
@@ -583,18 +587,20 @@ QWidget *MainWindow::alertsPage()
         auto *visible = check(QStringLiteral("Show on overlay"), widget.value(QStringLiteral("visible")).toBool(true));
         auto *duration = spin(1, 60, s.value(QStringLiteral("duration_sec")).toVariant().toInt() > 0 ? s.value(QStringLiteral("duration_sec")).toVariant().toInt() : 5);
         duration->setSuffix(QStringLiteral(" s"));
-        auto *coins = spin(0, 1000000, s.value(QStringLiteral("min_coins")).toVariant().toInt());
+        const QString minKey = type == QStringLiteral("donation") ? QStringLiteral("min_amount") : QStringLiteral("min_coins");
+        const bool hasMinimum = type != QStringLiteral("follow");
+        auto *coins = spin(0, 100000000, s.value(minKey).toVariant().toInt());
         auto *file = new QLineEdit(sound);
         file->setPlaceholderText(QStringLiteral("No sound"));
         auto *form = new QFormLayout();
         form->addRow(QString(), visible);
         form->addRow(QStringLiteral("Duration"), duration);
-        if (type == QStringLiteral("gift"))
-            form->addRow(QStringLiteral("Minimum coins"), coins);
-        else
+        if (hasMinimum) {
+            form->addRow(type == QStringLiteral("donation") ? QStringLiteral("Minimum amount (Rp)") : QStringLiteral("Minimum coins"), coins);
+        } else {
             coins->setParent(area);
-        if (type != QStringLiteral("gift"))
             coins->hide();
+        }
         auto *soundRow = new QHBoxLayout();
         soundRow->addWidget(file, 1);
         soundRow->addWidget(button(QStringLiteral("Browse"), this, [this, file]() {
@@ -618,8 +624,8 @@ QWidget *MainWindow::alertsPage()
                                       continue;
                                   QJsonObject ws = w.value(QStringLiteral("settings")).toObject();
                                   ws[QStringLiteral("duration_sec")] = duration->value();
-                                  if (type == QStringLiteral("gift"))
-                                      ws[QStringLiteral("min_coins")] = coins->value();
+                                  if (hasMinimum)
+                                      ws[minKey] = coins->value();
                                   w[QStringLiteral("settings")] = ws;
                                   w[QStringLiteral("visible")] = visible->isChecked();
                                   widgets[i] = w;
@@ -637,17 +643,57 @@ QWidget *MainWindow::alertsPage()
                               if (!file->text().isEmpty())
                                   rules.append(QJsonObject{{QStringLiteral("name"), ruleName}, {QStringLiteral("enabled"), true},
                                                            {QStringLiteral("trigger"), type}, {QStringLiteral("action"), QStringLiteral("play_sound")},
-                                                           {QStringLiteral("target"), file->text()}, {QStringLiteral("threshold"), type == QStringLiteral("gift") ? coins->value() : 0}});
+                                                           {QStringLiteral("target"), file->text()}, {QStringLiteral("threshold"), hasMinimum ? coins->value() : 0}});
                               if (error.isEmpty())
                                   call("set_rules", {{QStringLiteral("value"), rules}}, &error);
                               result->setText(error.isEmpty() ? QStringLiteral("Saved") : error);
                           }),
                           button(QStringLiteral("Test"), this, [type]() {
-                              Hub::shared().testEvent(type, type == QStringLiteral("gift") ? QStringLiteral("Rose") : QStringLiteral("followed the host"),
-                                                      type == QStringLiteral("gift") ? 5 : 1, 500);
+                              if (type == QStringLiteral("donation"))
+                                  Hub::shared().testEvent(type, QStringLiteral("Semangat streamingnya!"), 1, 25000);
+                              else
+                                  Hub::shared().testEvent(type, type == QStringLiteral("gift") ? QStringLiteral("Rose") : QStringLiteral("followed the host"),
+                                                          type == QStringLiteral("gift") ? 5 : 1, 500);
                           }),
                           result}));
     }
+    l->addWidget(label(QStringLiteral("Saweria and Trakteer"), "section"));
+    const QJsonObject d = settings().value(QStringLiteral("donation")).toObject();
+    auto *enabled = check(QStringLiteral("Receive donation webhooks"), d.value(QStringLiteral("enabled")).toBool());
+    auto *port = spin(1024, 65535, d.value(QStringLiteral("port")).toInt(4748));
+    auto *publicUrl = new QLineEdit();
+    publicUrl->setPlaceholderText(QStringLiteral("https://your-tunnel.trycloudflare.com"));
+    auto *form = new QFormLayout();
+    form->addRow(QString(), enabled);
+    form->addRow(QStringLiteral("Local port"), port);
+    form->addRow(QStringLiteral("Public tunnel address"), publicUrl);
+    l->addLayout(form);
+    l->addWidget(label(QStringLiteral("Run: cloudflared tunnel --url http://127.0.0.1:<port>. Paste the address above, then copy each webhook "
+                                      "URL into Saweria or Trakteer. Keep these URLs private: anyone who has one can send fake donations."), "hint"));
+    auto *status = label(QString(), "hint");
+    auto saveDonation = [enabled, port, status](bool newSecret) {
+        QString error;
+        call("set_donation", {{QStringLiteral("enabled"), enabled->isChecked()}, {QStringLiteral("port"), port->value()},
+                              {QStringLiteral("new_secret"), newSecret}}, &error);
+        status->setText(error.isEmpty() ? QStringLiteral("Saved") : error);
+    };
+    auto copyUrl = [publicUrl, status](const char *provider) {
+        const QString base = publicUrl->text().trimmed();
+        if (!base.startsWith(QStringLiteral("https://"))) {
+            status->setText(QStringLiteral("Paste the https:// tunnel address first"));
+            return;
+        }
+        const QString secret = settings().value(QStringLiteral("donation")).toObject().value(QStringLiteral("secret")).toString();
+        QGuiApplication::clipboard()->setText(QStringLiteral("%1/hook/%2/%3").arg(base.endsWith(QLatin1Char('/')) ? base.chopped(1) : base,
+                                                                                  secret, QString::fromLatin1(provider)));
+        status->setText(QStringLiteral("Copied"));
+    };
+    l->addLayout(row({button(QStringLiteral("Save"), this, [saveDonation]() { saveDonation(false); }),
+                      button(QStringLiteral("Copy Saweria URL"), this, [copyUrl]() { copyUrl("saweria"); }),
+                      button(QStringLiteral("Copy Trakteer URL"), this, [copyUrl]() { copyUrl("trakteer"); }),
+                      button(QStringLiteral("New secret"), this, [saveDonation]() { saveDonation(true); }),
+                      button(QStringLiteral("Reset goal and leaderboard"), this, []() { call("reset_totals"); }),
+                      status}));
     l->addStretch();
     return area;
 }
@@ -766,7 +812,7 @@ QWidget *MainWindow::automationPage()
 
     auto *name = new QLineEdit();
     auto *trigger = new QComboBox();
-    trigger->addItems({QStringLiteral("chat"), QStringLiteral("gift"), QStringLiteral("follow"), QStringLiteral("share"),
+    trigger->addItems({QStringLiteral("chat"), QStringLiteral("gift"), QStringLiteral("donation"), QStringLiteral("follow"), QStringLiteral("share"),
                        QStringLiteral("like_milestone"), QStringLiteral("viewers_reach"), QStringLiteral("stream_started"),
                        QStringLiteral("stream_stopped"), QStringLiteral("record_started"), QStringLiteral("record_stopped")});
     auto *match = new QLineEdit();

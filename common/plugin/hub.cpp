@@ -81,9 +81,14 @@ Hub::Hub()
     connect(&pollTimer_, &QTimer::timeout, this, &Hub::poll);
     connect(&playerTimer_, &QTimer::timeout, this, &Hub::watchPlayer);
     connect(&retryTimer_, &QTimer::timeout, this, &Hub::openConnection);
-    pearTimer_.setInterval(1000);
-    connect(&pearTimer_, &QTimer::timeout, this, [this]() {
-        const QJsonObject result = call("pear_poll").toObject();
+    backgroundTimer_.setInterval(1000);
+    connect(&backgroundTimer_, &QTimer::timeout, this, [this]() {
+        const QJsonObject result = call("poll").toObject();
+        for (const auto &v : result.value(QStringLiteral("inbox")).toArray()) {
+            const QJsonObject item = v.toObject();
+            append(item.value(QStringLiteral("event")).toObject());
+            handleResult(item);
+        }
         if (!result.value(QStringLiteral("notices")).toArray().isEmpty())
             handleResult(result);
     });
@@ -92,13 +97,13 @@ Hub::Hub()
 void Hub::start()
 {
     ui_ = settings().value(QStringLiteral("ui")).toObject();
-    pearTimer_.start();
+    backgroundTimer_.start();
 }
 
 void Hub::shutdown()
 {
     stopped_ = true;
-    pearTimer_.stop();
+    backgroundTimer_.stop();
     disconnectChat();
     releaseSources();
 }
@@ -246,6 +251,8 @@ bool Hub::isHighlighted(const QJsonObject &event) const
 {
     const QJsonObject chat = ui_.value(QStringLiteral("chat")).toObject();
     const QString kind = event.value(QStringLiteral("kind")).toString();
+    if (kind == QStringLiteral("donation"))
+        return true;
     if (kind == QStringLiteral("gift"))
         return event.value(QStringLiteral("value")).toInteger() >= chat.value(QStringLiteral("gift_coins")).toInteger(100);
     if (kind != QStringLiteral("chat"))
@@ -438,13 +445,13 @@ void Hub::watchPlayer()
 
 void Hub::skip()
 {
-    if (!call("pear_control", {{QStringLiteral("action"), QStringLiteral("next")}}).toObject().value(QStringLiteral("handled")).toBool())
+    if (!call("player_control", {{QStringLiteral("action"), QStringLiteral("next")}}).toObject().value(QStringLiteral("handled")).toBool())
         playNext();
 }
 
 void Hub::togglePause()
 {
-    if (call("pear_control", {{QStringLiteral("action"), QStringLiteral("toggle-play")}}).toObject().value(QStringLiteral("handled")).toBool())
+    if (call("player_control", {{QStringLiteral("action"), QStringLiteral("toggle")}}).toObject().value(QStringLiteral("handled")).toBool())
         return;
     Source source(obs_get_source_by_name(kMusicName));
     if (!playing_ || !source.ptr)
