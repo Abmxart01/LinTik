@@ -536,6 +536,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
+name = "lintik_core"
+version = "2.0.0"
+dependencies = [
+ "rand",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "linux-raw-sys"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1078,10 +1087,11 @@ dependencies = [
 
 [[package]]
 name = "tiklite_engine"
-version = "1.1.1"
+version = "2.0.0"
 dependencies = [
  "base64 0.22.1",
  "flate2",
+ "lintik_core",
  "open",
  "rand",
  "reqwest",

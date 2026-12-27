@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>LinTik Overlay Editor</title>
+<style>
+:root{--bg:#14161a;--panel:#1b1e24;--line:#2a2e37;--fg:#d8dbe2;--dim:#8a909c;--accent:#4fb8a3;--bad:#e5747b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:13px/1.4 system-ui,sans-serif}
+body{display:grid;grid-template:44px 1fr/240px minmax(300px,1fr) 400px}
+header{grid-column:1/-1;display:flex;gap:8px;align-items:center;padding:0 12px;border-bottom:1px solid var(--line)}
+header b{margin-right:12px}#status{margin-left:auto;color:var(--dim)}#status.bad{color:var(--bad)}
+aside{background:var(--panel);overflow:auto;padding:12px;border-right:1px solid var(--line)}
+#right{border:0;border-left:1px solid var(--line)}
+h2{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:14px 0 6px}
+h2:first-child{margin-top:0}
+button,select,input{background:#22262e;color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:4px 8px;font:inherit;min-width:0}
+button{cursor:pointer}button:hover{border-color:var(--accent)}button.primary{background:var(--accent);color:#08120f;border-color:var(--accent);font-weight:600}
+.row{display:flex;gap:6px;margin-bottom:6px;align-items:center;flex-wrap:wrap}
+.layer{display:flex;gap:6px;align-items:center;padding:4px 6px;border-radius:4px;cursor:pointer}
+.layer.sel{background:#262b34}.layer span{flex:1}
+.fields{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.fields label,.settings label{display:flex;flex-direction:column;color:var(--dim);font-size:11px;gap:2px}
+.fields input{width:100%}.settings{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+main{position:relative;overflow:hidden;background:repeating-conic-gradient(#191c21 0 25%,#1d2026 0 50%) 0 0/24px 24px}
+#canvas{position:absolute;transform-origin:0 0;outline:1px solid var(--line)}
+#preview{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+.box{position:absolute;border:2px dashed transparent;cursor:move}
+.box:hover{border-color:#ffffff55}.box.sel{border-color:var(--accent);border-style:solid}
+.box i{position:absolute;right:-9px;bottom:-9px;width:18px;height:18px;background:var(--accent);cursor:nwse-resize;display:none}
+.box.sel i{display:block}
+.code{position:relative;height:300px;border:1px solid var(--line);border-radius:4px;background:#101216}
+.code pre,.code textarea{position:absolute;inset:0;margin:0;padding:8px;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre;overflow:auto;tab-size:2}
+.code pre{pointer-events:none;color:var(--fg);overflow:hidden}
+.code textarea{background:transparent;color:transparent;caret-color:#fff;border:0;resize:none;outline:0}
+.c{color:#6b7280}.s{color:#e2b86b}.sel-t{color:#7fd4c1}.p{color:#8ab4f8}.n{color:#d5a6e6}
+#errors{color:var(--bad);margin:6px 0;white-space:pre-wrap}
+details{color:var(--dim)}code{color:var(--fg)}
+</style></head>
+<body>
+<header>
+  <b>LinTik Overlay Editor</b>
+  <select id="profile" title="Profile being edited"></select>
+  <button id="p-new">New</button><button id="p-dup">Duplicate</button><button id="p-del">Delete</button>
+  <button id="p-use" title="Show this profile on the main overlay URL">Set active</button>
+  <button id="export">Export</button><button id="import">Import</button>
+  <span id="status"></span>
+  <button id="save" class="primary">Save and apply</button>
+</header>
+<aside>
+  <h2>Canvas</h2>
+  <div class="row"><input id="cw" type="number" style="width:80px" aria-label="Canvas width"> x <input id="ch" type="number" style="width:80px" aria-label="Canvas height"></div>
+  <h2>Layers</h2>
+  <div id="layers"></div>
+  <div class="row"><select id="add-type"></select><button id="add">Add widget</button></div>
+  <h2>Preview</h2>
+  <div class="row"><button data-test="chat">Chat</button><button data-test="gift">Gift</button><button data-test="follow">Follow</button></div>
+  <h2>Browser Source URL</h2>
+  <div class="row"><input id="url" readonly style="width:100%"></div>
+  <div class="row"><input id="wurl" readonly style="width:100%" title="Selected widget only"></div>
+</aside>
+<main><div id="canvas"><iframe id="preview" src="/overlay?editor=1" title="Live preview"></iframe><div id="boxes"></div></div></main>
+<aside id="right">
+  <h2>Selected widget</h2>
+  <div class="fields" id="geom"></div>
+  <div class="settings" id="wsettings" style="margin-top:6px"></div>
+  <h2>CSS</h2>
+  <div class="row"><select id="scope"><option value="widget">This widget</option><option value="global">All widgets</option></select>
+    <select id="theme" title="Base theme"></select></div>
+  <div class="code"><pre id="hl" aria-hidden="true"></pre><textarea id="css" spellcheck="false" aria-label="CSS"></textarea></div>
+  <div id="errors"></div>
+  <div class="row"><button id="css-reset">Reset</button><button id="css-import">Import CSS</button><button id="css-export">Export CSS</button><button id="theme-save">Save as theme</button></div>
+  <details><summary>Selectors</summary><p>
+  <code>.chat-container .chat-message .chat-avatar .chat-username .chat-text .gift-notification .follow-notification .viewer-counter .like-counter .music-player .music-queue .now-playing .music-title .muted</code></p>
+  <p>Each widget is isolated. CSS in "This widget" cannot affect another widget. Pick the "none" theme to start unstyled.</p></details>
+</aside>
+<input type="file" id="file" hidden>
+<script src="/editor.js"></script>
+</body></html>

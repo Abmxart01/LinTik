@@ -2,7 +2,7 @@ $ErrorActionPreference = "Stop"
 
 $WinDir = $PSScriptRoot
 $RepoRoot = Split-Path -Parent $WinDir
-$DistDll = Join-Path $WinDir "dist\tiklite\bin\64bit\tiklite.dll"
+$DistDll = Join-Path $WinDir "dist\lintik\bin\64bit\lintik.dll"
 $IssFile = Join-Path $WinDir "installer.iss"
 $CargoToml = Join-Path $WinDir "Cargo.toml"
 
@@ -11,7 +11,7 @@ if (!(Test-Path $DistDll)) {
 }
 
 $versionMatch = Select-String -Path $CargoToml -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1
-$AppVersion = if ($versionMatch) { $versionMatch.Matches[0].Groups[1].Value } else { "1.0.0" }
+$AppVersion = if ($versionMatch) { $versionMatch.Matches[0].Groups[1].Value } else { "2.0.0" }
 
 $IsccCandidates = @(
     (Join-Path $RepoRoot ".deps\inno-setup\ISCC.exe"),
@@ -36,20 +36,20 @@ if (!$Iscc) {
     throw "Inno Setup compiler (ISCC.exe) not found. Install Inno Setup or place it in .deps\inno-setup\ISCC.exe."
 }
 
-Write-Host "Building TikLite $AppVersion Windows Installer via $Iscc..."
+Write-Host "Building LinTik $AppVersion Windows Installer via $Iscc..."
 & $Iscc "/DMyAppVersion=$AppVersion" $IssFile
 if ($LASTEXITCODE -ne 0) {
     throw "ISCC failed with exit code $LASTEXITCODE"
 }
 
-$SetupExe = Join-Path $WinDir "dist\TikLite-$AppVersion-OBS33-Setup.exe"
+$SetupExe = Join-Path $WinDir "dist\LinTik-$AppVersion-OBS33-Setup.exe"
 if (!(Test-Path $SetupExe)) {
     throw "Expected installer output not found: $SetupExe"
 }
 
 $OfficialDir = Join-Path $RepoRoot "Official-Release\Windows"
 New-Item -ItemType Directory -Path $OfficialDir -Force | Out-Null
-$OfficialExe = Join-Path $OfficialDir "TikLite-$AppVersion-OBS33-Setup.exe"
+$OfficialExe = Join-Path $OfficialDir "LinTik-$AppVersion-OBS33-Setup.exe"
 Copy-Item $SetupExe $OfficialExe -Force
 
 Write-Host "Installer ready:"

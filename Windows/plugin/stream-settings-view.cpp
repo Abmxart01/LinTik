@@ -159,7 +159,7 @@ void StreamSettingsView::buildLayout()
     infoLayout->addSpacing(4);
     infoLayout->addWidget(hyperlinkLabel(QStringLiteral("Apply for TikTok LIVE PC Access"),
                                          QString::fromUtf8(kAccessApplyUrl), infoBody));
-    infoLayout->addWidget(hyperlinkLabel(QStringLiteral("Support TikLite (Donate)"),
+    infoLayout->addWidget(hyperlinkLabel(QStringLiteral("Support TikLite, the base of LinTik (Donate)"),
                                          QString::fromUtf8(kSupportUrl), infoBody));
 
     infoForm->addRow(spacerColumn(infoGroup), infoBody);

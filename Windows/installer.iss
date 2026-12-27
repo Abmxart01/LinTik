@@ -1,8 +1,8 @@
-; TikLite - Simple 1-Click Installer for OBS Studio 33 (Windows 64-bit)
-; Installs directly to C:\ProgramData\obs-studio\plugins\tiklite\
+; LinTik - Simple 1-Click Installer for OBS Studio 33 (Windows 64-bit)
+; Installs directly to C:\ProgramData\obs-studio\plugins\lintik\
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.1.1"
+  #define MyAppVersion "2.0.0"
 #endif
 #ifndef ObsTag
   #define ObsTag "OBS33"
@@ -14,17 +14,17 @@
   #define ObsMinMajor 33
 #endif
 #ifndef PluginStageDir
-  #define PluginStageDir "dist\tiklite"
+  #define PluginStageDir "dist\lintik"
 #endif
 
-#define MyAppName "TikLite - TikTok Live for OBS Studio"
-#define MyAppShortName "TikLite"
-#define MyAppPublisher "sergioregar"
+#define MyAppName "LinTik - TikTok Live for OBS Studio"
+#define MyAppShortName "LinTik"
+#define MyAppPublisher "LinTik (based on TikLite by sergioregar)"
 #define MyAppURL "https://github.com/sergioregar/TikLite"
 
 [Setup]
 AppId={{8F6C2B54-9D3E-4A2C-B7C1-5E1A94D3F101}
-AppMutex=TikLiteSetupSingleInstanceMutex
+AppMutex=LinTikSetupSingleInstanceMutex
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 VersionInfoVersion={#MyAppVersion}.0
@@ -33,7 +33,7 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
 AppUpdatesURL={#MyAppURL}/releases
-DefaultDirName={commonappdata}\obs-studio\plugins\tiklite
+DefaultDirName={commonappdata}\obs-studio\plugins\lintik
 UsePreviousAppDir=no
 DisableDirPage=yes
 DisableProgramGroupPage=yes
@@ -52,7 +52,7 @@ SolidCompression=yes
 CloseApplications=yes
 RestartApplications=no
 OutputDir=dist
-OutputBaseFilename=TikLite-{#MyAppVersion}-{#ObsTag}-Setup
+OutputBaseFilename=LinTik-{#MyAppVersion}-{#ObsTag}-Setup
 UninstallDisplayName={#MyAppName}
 UninstallFilesDir={app}\uninstall
 
@@ -60,17 +60,20 @@ UninstallFilesDir={app}\uninstall
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
-WelcomeLabel1=Install TikLite for {#ObsRangeLabel}
-WelcomeLabel2=This will automatically install the TikLite plugin into OBS Studio.%n%nPlease close OBS Studio before continuing.
-FinishedHeadingLabel=TikLite Installed!
-FinishedLabel=TikLite has been installed into OBS Studio.%n%nHow to use:%n1. Open {#ObsRangeLabel}%n2. Go to Settings -> Stream -> Service -> select "TikTok Live"%n3. Click "Connect Account" and press OK%n4. Press "Start Streaming" to go live on TikTok!
+WelcomeLabel1=Install LinTik for {#ObsRangeLabel}
+WelcomeLabel2=This will automatically install the LinTik plugin into OBS Studio.%n%nPlease close OBS Studio before continuing.
+FinishedHeadingLabel=LinTik Installed!
+FinishedLabel=LinTik has been installed into OBS Studio.%n%nHow to use:%n1. Open {#ObsRangeLabel}%n2. Go to Settings -> Stream -> Service -> select "TikTok Live"%n3. Click "Connect Account" and press OK%n4. Press "Start Streaming" to go live on TikTok!
 
 [InstallDelete]
-; Remove any per-user duplicate copy so OBS Studio never loads the plugin twice
+; Remove TikLite (LinTik replaces it and refuses to load next to it) and any per-user duplicate.
+; Settings live in plugin_config and are not touched.
 Type: filesandordirs; Name: "{userappdata}\obs-studio\plugins\tiklite"
+Type: filesandordirs; Name: "{userappdata}\obs-studio\plugins\lintik"
+Type: filesandordirs; Name: "{commonappdata}\obs-studio\plugins\tiklite"
 
 [Files]
-Source: "{#PluginStageDir}\bin\64bit\tiklite.dll"; DestDir: "{app}\bin\64bit"; Flags: ignoreversion
+Source: "{#PluginStageDir}\bin\64bit\lintik.dll"; DestDir: "{app}\bin\64bit"; Flags: ignoreversion
 Source: "{#PluginStageDir}\data\locale\en-US.ini"; DestDir: "{app}\data\locale"; Flags: ignoreversion
 
 [Code]
@@ -166,7 +169,7 @@ begin
   begin
     Resp := MsgBox(
       'OBS Studio is currently running.' + #13#10 + #13#10 +
-      'Please close OBS Studio first, then click Retry to continue installing TikLite.',
+      'Please close OBS Studio first, then click Retry to continue installing LinTik.',
       mbInformation, MB_RETRYCANCEL);
     if Resp = IDCANCEL then
     begin
@@ -185,8 +188,8 @@ begin
     begin
       Resp := MsgBox(
         'OBS Studio ' + IntToStr(Major) + '.' + IntToStr(Minor) + ' was detected, ' +
-        'but this build of TikLite requires OBS Studio {#ObsMinMajor}.0 or newer.' + #13#10 + #13#10 +
-        'TikLite may fail to load on older OBS versions. Continue installing anyway?',
+        'but this build of LinTik requires OBS Studio {#ObsMinMajor}.0 or newer.' + #13#10 + #13#10 +
+        'LinTik may fail to load on older OBS versions. Continue installing anyway?',
         mbInformation, MB_YESNO);
       if Resp = IDNO then
       begin
@@ -196,12 +199,12 @@ begin
     end;
   end;
 
-  // Check Visual C++ 2015-2022 Redistributable (x64) runtime required by tiklite.dll
+  // Check Visual C++ 2015-2022 Redistributable (x64) runtime required by lintik.dll
   if not HasVcRuntimeX64(ObsExe) then
   begin
     Resp := MsgBox(
       'Microsoft Visual C++ 2015-2022 Redistributable (x64) (vcruntime140_1.dll) was not found.' + #13#10 + #13#10 +
-      'TikLite requires this runtime to load in OBS Studio. Continue installing anyway?',
+      'LinTik requires this runtime to load in OBS Studio. Continue installing anyway?',
       mbInformation, MB_YESNO);
     if Resp = IDNO then
     begin
@@ -220,7 +223,7 @@ begin
   begin
     Resp := MsgBox(
       'OBS Studio is currently running.' + #13#10 + #13#10 +
-      'Please close OBS Studio first, then click Retry to uninstall TikLite.',
+      'Please close OBS Studio first, then click Retry to uninstall LinTik.',
       mbInformation, MB_RETRYCANCEL);
     if Resp = IDCANCEL then
     begin

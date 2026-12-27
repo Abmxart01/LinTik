@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(tiklite VERSION 1.1.1 LANGUAGES CXX)
+project(lintik VERSION 2.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -14,7 +14,18 @@ set(RUST_LIB_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../target/release/tiklite_engine.
 list(APPEND CMAKE_PREFIX_PATH "${QT6_DIR}")
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
 
+set(LINTIK_COMMON "${CMAKE_CURRENT_SOURCE_DIR}/../../common/plugin")
+
 add_library(tiklite MODULE
+    ${LINTIK_COMMON}/lintik.hpp
+    ${LINTIK_COMMON}/hub.hpp
+    ${LINTIK_COMMON}/hub.cpp
+    ${LINTIK_COMMON}/chat-view.hpp
+    ${LINTIK_COMMON}/chat-view.cpp
+    ${LINTIK_COMMON}/hud.hpp
+    ${LINTIK_COMMON}/hud.cpp
+    ${LINTIK_COMMON}/window.hpp
+    ${LINTIK_COMMON}/window.cpp
     task-pool.hpp
     event-bus.hpp
     event-bus.cpp
@@ -22,21 +33,21 @@ add_library(tiklite MODULE
     obs-service.cpp
     broadcast-dialog.hpp
     broadcast-dialog.cpp
-    chat-dock.hpp
-    chat-dock.cpp
+    ${LINTIK_COMMON}/chat-dock.hpp
+    ${LINTIK_COMMON}/chat-dock.cpp
     stream-settings-view.hpp
     stream-settings-view.cpp
     update-ui.hpp
     update-ui.cpp
     obs-integration.hpp
     obs-integration.cpp
-    module-entry.cpp
+    ${LINTIK_COMMON}/module-entry.cpp
     tiklite-ffi.h
 )
 
 set_target_properties(tiklite PROPERTIES
     PREFIX ""
-    OUTPUT_NAME "tiklite"
+    OUTPUT_NAME "lintik"
 )
 
 set(OBS_FRONTEND_INCLUDE_DIR "${OBS_HEADERS_DIR}/frontend/api")
@@ -46,6 +57,7 @@ endif()
 
 target_include_directories(tiklite PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${LINTIK_COMMON}"
     "${OBS_HEADERS_DIR}/libobs"
     "${OBS_FRONTEND_INCLUDE_DIR}"
 )
