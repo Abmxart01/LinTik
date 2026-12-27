@@ -25,6 +25,9 @@ pub struct Request {
 #[serde(default)]
 pub struct MusicConfig {
     pub enabled: bool,
+    /// "library" (local files) or "pear" (Pear Desktop / YouTube Music).
+    pub source: String,
+    pub pear_port: u16,
     pub request_command: String,
     pub cancel_command: String,
     pub library_dir: String,
@@ -46,6 +49,8 @@ impl Default for MusicConfig {
     fn default() -> Self {
         Self {
             enabled: true,
+            source: "library".into(),
+            pear_port: 26538,
             request_command: "!play".into(),
             cancel_command: "!cancel".into(),
             library_dir: String::new(),
@@ -175,7 +180,12 @@ impl Music {
         if self.queue.iter().filter(|r| r.handle == key).count() >= cfg.per_user_limit {
             return Err("you reached your request limit".into());
         }
-        let track = search(&self.library, query, 1).first().map(|t| (*t).clone()).ok_or("song not found")?;
+        // Pear Desktop searches later, off the chat thread, once the request is approved.
+        let track = if cfg.source == "pear" {
+            Track { title: query.to_string(), uri: format!("{}{}", crate::pear::PREFIX, query.to_lowercase()) }
+        } else {
+            search(&self.library, query, 1).first().map(|t| (*t).clone()).ok_or("song not found")?
+        };
         if self.queue.iter().any(|r| r.track.uri == track.uri) || self.now.as_ref().is_some_and(|r| r.track.uri == track.uri) {
             return Err("that song is already queued".into());
         }
@@ -201,6 +211,15 @@ impl Music {
         self.queue.retain(|r| r.id != id);
     }
 
+    /// Moves a request that another player took over into the history.
+    pub fn complete(&mut self, id: u64) {
+        if let Some(i) = self.queue.iter().position(|r| r.id == id) {
+            let done = self.queue.remove(i);
+            self.history.push_front(done);
+            self.history.truncate(HISTORY_MAX);
+        }
+    }
+
     pub fn move_by(&mut self, id: u64, delta: i32) {
         if let Some(i) = self.queue.iter().position(|r| r.id == id) {
             let j = (i as i64 + delta as i64).clamp(0, self.queue.len() as i64 - 1) as usize;
@@ -216,7 +235,10 @@ impl Music {
             self.history.truncate(HISTORY_MAX);
         }
         self.paused = false;
-        if let Some(i) = self.queue.iter().position(|r| r.approved) {
+        if cfg.source == "pear" {
+            return None;
+        }
+        if let Some(i) = self.queue.iter().position(|r| r.approved && !r.track.uri.starts_with(crate::pear::PREFIX)) {
             self.now = Some(self.queue.remove(i));
         } else if let Some(list) = cfg.playlists.get(&cfg.autoplay_playlist).filter(|l| !l.is_empty()) {
             let track = list[self.autoplay_pos % list.len()].clone();

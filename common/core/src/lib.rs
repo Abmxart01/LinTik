@@ -4,6 +4,7 @@ pub mod css;
 pub mod ffi;
 pub mod model;
 pub mod music;
+pub mod pear;
 pub mod rules;
 pub mod server;
 pub mod state;

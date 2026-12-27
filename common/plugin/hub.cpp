@@ -81,16 +81,24 @@ Hub::Hub()
     connect(&pollTimer_, &QTimer::timeout, this, &Hub::poll);
     connect(&playerTimer_, &QTimer::timeout, this, &Hub::watchPlayer);
     connect(&retryTimer_, &QTimer::timeout, this, &Hub::openConnection);
+    pearTimer_.setInterval(1000);
+    connect(&pearTimer_, &QTimer::timeout, this, [this]() {
+        const QJsonObject result = call("pear_poll").toObject();
+        if (!result.value(QStringLiteral("notices")).toArray().isEmpty())
+            handleResult(result);
+    });
 }
 
 void Hub::start()
 {
     ui_ = settings().value(QStringLiteral("ui")).toObject();
+    pearTimer_.start();
 }
 
 void Hub::shutdown()
 {
     stopped_ = true;
+    pearTimer_.stop();
     disconnectChat();
     releaseSources();
 }
@@ -428,8 +436,16 @@ void Hub::watchPlayer()
         playNext();
 }
 
+void Hub::skip()
+{
+    if (!call("pear_control", {{QStringLiteral("action"), QStringLiteral("next")}}).toObject().value(QStringLiteral("handled")).toBool())
+        playNext();
+}
+
 void Hub::togglePause()
 {
+    if (call("pear_control", {{QStringLiteral("action"), QStringLiteral("toggle-play")}}).toObject().value(QStringLiteral("handled")).toBool())
+        return;
     Source source(obs_get_source_by_name(kMusicName));
     if (!playing_ || !source.ptr)
         return;

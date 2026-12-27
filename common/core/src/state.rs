@@ -173,11 +173,13 @@ pub fn dispatch(c: Value) -> Result<Value, String> {
             return Ok(Value::Null);
         }
         "server_start" => {
+            crate::pear::start();
             let port = lock().settings.port;
             let actual = server::start(port)?;
             return Ok(json!({ "port": actual }));
         }
         "server_stop" => {
+            crate::pear::stop();
             server::stop();
             return Ok(Value::Null);
         }
@@ -261,6 +263,14 @@ pub fn dispatch(c: Value) -> Result<Value, String> {
         }
         "validate_css" => json!(css::validate(arg_str(&c, "css"))),
         "music_view" => s.music.view(),
+        "pear_poll" => json!({ "notices": crate::pear::take_notices() }),
+        "pear_control" => {
+            let handled = s.settings.music.source == "pear";
+            if handled {
+                crate::pear::control(arg_str(&c, "action"));
+            }
+            json!({ "handled": handled })
+        }
         "music_search" => json!(music::search(&s.music.library, arg_str(&c, "query"), 30)),
         "music_add" => {
             let track: Track = serde_json::from_value(c.get("track").cloned().unwrap_or_default()).map_err(|e| e.to_string())?;

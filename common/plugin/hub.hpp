@@ -34,6 +34,8 @@ public:
 
     // Music
     void playNext();
+    /// Skip button and hotkey: skips in whichever player is selected.
+    void skip();
     void togglePause();
     void stopMusic();
     void applyMusicSettings();
@@ -75,6 +77,7 @@ private:
     QTimer pollTimer_;
     QTimer retryTimer_;
     QTimer playerTimer_;
+    QTimer pearTimer_;
     QElapsedTimer playerClock_;
     QHash<QString, QPointer<QTimer>> reverts_;
     std::deque<QJsonObject> history_;

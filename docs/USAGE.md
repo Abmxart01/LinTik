@@ -30,7 +30,19 @@ The HUD is a separate desktop window and is never part of the overlay. Show, hid
 
 ## Music
 
-Choose a folder of audio files (mp3, ogg, opus, flac, wav, m4a, aac) on the **Music Request** page, or queue a direct audio URL you are licensed to stream. LinTik does not search or download from streaming services and does not bypass DRM. Viewers type `!play <name>`; `!cancel` removes their request. Chat requests (and approved ones) start automatically; songs you queue yourself start when you press Play. Audio plays through the OBS source "LinTik Music" on output channel 40. Music licensing for your stream is your responsibility.
+Choose a folder of audio files (mp3, ogg, opus, flac, wav, m4a, aac) on the **Music Request** page, or queue a direct audio URL you are licensed to stream. LinTik does not download from streaming services and does not bypass DRM. Viewers type `!play <name>`; `!cancel` removes their request. Chat requests (and approved ones) start automatically; songs you queue yourself start when you press Play. Audio plays through the OBS source "LinTik Music" on output channel 40. Music licensing for your stream is your responsibility.
+
+### YouTube Music through Pear Desktop (optional)
+
+[Pear Desktop](https://github.com/pear-devs/pear-desktop) is an **unofficial** YouTube Music app. Using it may breach YouTube's terms and affect your Google account, and playing copyrighted songs on LIVE can get the stream muted or penalised.
+
+1. Install Pear Desktop and sign in there. LinTik never receives your sign-in.
+2. Enable its **API Server** plugin and set the hostname to `127.0.0.1`. **The default, `0.0.0.0`, lets other devices on your network reach the player.** Keep authorization on.
+3. In LinTik, open **Music Request**, tick **Send requests to Pear Desktop**, and save. Click **Allow** when Pear asks about "LinTik".
+4. Start playing any song in Pear Desktop.
+5. In OBS, add an **Application Audio Capture** source for Pear Desktop (Windows).
+
+Requests are searched after approval and the first result is played next, one at a time. Check approval settings before going live: the first result may not be what the viewer meant. While this mode is on, the local folder, playlists and queued URLs do not play, and the LinTik volume setting does not apply.
 
 ## TikTok limits
 

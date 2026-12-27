@@ -314,13 +314,17 @@ QWidget *MainWindow::musicPage()
     l->addWidget(now);
     l->addLayout(row({button(QStringLiteral("Play / Pause"), this, []() {
                           Hub &h = Hub::shared();
-                          if (call("music_view").toObject().value(QStringLiteral("now")).isObject())
+                          if (settings().value(QStringLiteral("music")).toObject().value(QStringLiteral("source")).toString() == QStringLiteral("pear")
+                              || call("music_view").toObject().value(QStringLiteral("now")).isObject())
                               h.togglePause();
                           else
                               h.playNext();
                       }),
-                      button(QStringLiteral("Skip"), this, []() { Hub::shared().playNext(); }),
-                      button(QStringLiteral("Stop"), this, []() { Hub::shared().stopMusic(); })}));
+                      button(QStringLiteral("Skip"), this, []() { Hub::shared().skip(); }),
+                      button(QStringLiteral("Stop"), this, []() {
+                          call("pear_control", {{QStringLiteral("action"), QStringLiteral("pause")}});
+                          Hub::shared().stopMusic();
+                      })}));
 
     l->addWidget(label(QStringLiteral("Queue"), "section"));
     auto *queue = table({QStringLiteral("Song"), QStringLiteral("Requested by"), QStringLiteral("State")});
@@ -372,6 +376,11 @@ QWidget *MainWindow::musicPage()
     auto *enabled = check(QStringLiteral("Accept requests from chat"), m.value(QStringLiteral("enabled")).toBool(true));
     auto *approval = check(QStringLiteral("I approve each request"), m.value(QStringLiteral("require_approval")).toBool(true));
     auto *monitor = check(QStringLiteral("Monitor in my headphones"), m.value(QStringLiteral("monitor")).toBool());
+    auto *pear = check(QStringLiteral("Send requests to Pear Desktop (YouTube Music) instead of the local folder"),
+                       m.value(QStringLiteral("source")).toString() == QStringLiteral("pear"));
+    auto *pearPort = new QSpinBox();
+    pearPort->setRange(1, 65535);
+    pearPort->setValue(m.value(QStringLiteral("pear_port")).toInt(26538));
     auto *command = new QLineEdit(m.value(QStringLiteral("request_command")).toString());
     auto *cancel = new QLineEdit(m.value(QStringLiteral("cancel_command")).toString());
     auto *cooldown = spin(0, 3600, m.value(QStringLiteral("cooldown_sec")).toInt());
@@ -392,6 +401,8 @@ QWidget *MainWindow::musicPage()
     auto save = [=](const QJsonObject *playlists) {
         QJsonObject cfg = settings().value(QStringLiteral("music")).toObject();
         cfg[QStringLiteral("enabled")] = enabled->isChecked();
+        cfg[QStringLiteral("source")] = pear->isChecked() ? QStringLiteral("pear") : QStringLiteral("library");
+        cfg[QStringLiteral("pear_port")] = pearPort->value();
         cfg[QStringLiteral("require_approval")] = approval->isChecked();
         cfg[QStringLiteral("monitor")] = monitor->isChecked();
         cfg[QStringLiteral("request_command")] = command->text().trimmed();
@@ -493,7 +504,10 @@ QWidget *MainWindow::musicPage()
     l->addWidget(enabled);
     l->addWidget(approval);
     l->addWidget(monitor);
+    l->addWidget(pear);
+    l->addWidget(label(QStringLiteral("Unofficial app, use at your own risk. In Pear Desktop, enable the API Server plugin, set its hostname to 127.0.0.1, and start playing a song."), "hint"));
     auto *form = new QFormLayout();
+    form->addRow(QStringLiteral("Pear Desktop port"), pearPort);
     form->addRow(QStringLiteral("Request command"), command);
     form->addRow(QStringLiteral("Cancel command"), cancel);
     form->addRow(QStringLiteral("Cooldown (seconds)"), cooldown);

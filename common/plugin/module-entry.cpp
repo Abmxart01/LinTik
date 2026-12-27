@@ -43,7 +43,7 @@ Hotkey g_hotkeys[] = {
     {"lintik.hud.visible", "LinTik: Show/hide streamer HUD", [] { flipHud("visible"); }},
     {"lintik.hud.click_through", "LinTik: Toggle HUD click-through", [] { flipHud("click_through"); }},
     {"lintik.music.pause", "LinTik: Pause/resume music", [] { lintik::Hub::shared().togglePause(); }},
-    {"lintik.music.skip", "LinTik: Skip song", [] { lintik::Hub::shared().playNext(); }},
+    {"lintik.music.skip", "LinTik: Skip song", [] { lintik::Hub::shared().skip(); }},
 };
 
 void saveHotkeys(obs_data_t *save, bool saving, void *)
