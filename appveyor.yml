@@ -1,0 +1,28 @@
+version: 2.0.0-{build}
+image: Visual Studio 2022
+
+branches:
+  only:
+    - lintik-2.0.0
+
+install:
+  # setup-sdk.ps1 generates import libraries from the installed OBS DLLs.
+  - choco install obs-studio innosetup -y --no-progress
+  - ps: |
+      if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+        Invoke-WebRequest https://win.rustup.rs/x86_64 -OutFile rustup-init.exe
+        .\rustup-init.exe -y --profile minimal --default-host x86_64-pc-windows-msvc
+        $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
+      }
+  - cargo --version
+
+build_script:
+  - cargo test --manifest-path common/core/Cargo.toml
+  - powershell -ExecutionPolicy Bypass -File Windows\build.ps1
+  - powershell -ExecutionPolicy Bypass -File Windows\build-obs30-33.ps1
+
+test: off
+
+artifacts:
+  - path: Official-Release\Windows\*.exe
+  - path: Official-Release\Windows\*.zip
