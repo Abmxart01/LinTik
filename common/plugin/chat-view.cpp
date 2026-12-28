@@ -6,7 +6,6 @@
 #include <QComboBox>
 #include <QFile>
 #include <QFileDialog>
-#include <QJsonArray>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -68,30 +67,6 @@ ChatView::ChatView(QWidget *parent) : QWidget(parent)
     status_->setWordWrap(true);
     root->addWidget(status_);
 
-    // Reading chat only needs the TikTok username; it works however you go live.
-    auto *account = new QHBoxLayout();
-    auto *username = new QLineEdit(this);
-    username->setPlaceholderText(QStringLiteral("TikTok username (without @)"));
-    username->setText(Hub::shared().ui().value(QStringLiteral("account")).toObject().value(QStringLiteral("username")).toString());
-    auto *connectChat = new QToolButton(this);
-    connectChat->setText(QStringLiteral("Connect"));
-    auto *disconnectChat = new QToolButton(this);
-    disconnectChat->setText(QStringLiteral("Disconnect"));
-    account->addWidget(username, 1);
-    account->addWidget(connectChat);
-    account->addWidget(disconnectChat);
-    root->addLayout(account);
-    auto join = [username]() {
-        const QString handle = username->text().trimmed().remove(QLatin1Char('@'));
-        QJsonObject saved = Hub::shared().ui().value(QStringLiteral("account")).toObject();
-        saved.insert(QStringLiteral("username"), handle);
-        Hub::shared().setUiSection(QStringLiteral("account"), saved);
-        Hub::shared().connectChat(handle);
-    };
-    connect(connectChat, &QToolButton::clicked, this, join);
-    connect(username, &QLineEdit::returnPressed, this, join);
-    connect(disconnectChat, &QToolButton::clicked, this, []() { Hub::shared().disconnectChat(); });
-
     auto *tools = new QHBoxLayout();
     search_ = new QLineEdit(this);
     search_->setPlaceholderText(QStringLiteral("Search"));
@@ -105,7 +80,7 @@ ChatView::ChatView(QWidget *parent) : QWidget(parent)
 
     feed_ = new QTextBrowser(this);
     feed_->setOpenLinks(false);
-    feed_->setPlaceholderText(QStringLiteral("Enter your TikTok username above and press Connect while you are live."));
+    feed_->setPlaceholderText(QStringLiteral("Chat appears here once LinTik is connected to your live (Tools > LinTik > Overview)."));
     root->addWidget(feed_, 1);
 
     auto *options = new QHBoxLayout();
@@ -264,15 +239,6 @@ void ChatView::updateStatus()
                        .arg(state).arg(hub.viewers()).arg(hub.likes());
     if (!hub.statusDetail().isEmpty())
         line += QStringLiteral("<br><span style='color:#e5747b'>%1</span>").arg(hub.statusDetail().toHtmlEscaped());
-    const QJsonArray likers = call("top_likes").toArray();
-    for (int i = 0; i < qMin(3, likers.size()); ++i) {
-        const QJsonObject liker = likers.at(i).toObject();
-        line += QStringLiteral("%1%2. %3 (%4)")
-                    .arg(i == 0 ? QStringLiteral("<br>Top likes: ") : QStringLiteral("&nbsp;&nbsp;"))
-                    .arg(i + 1)
-                    .arg(liker.value(QStringLiteral("name")).toString().toHtmlEscaped())
-                    .arg(liker.value(QStringLiteral("amount")).toInteger());
-    }
     status_->setText(line);
 }
 

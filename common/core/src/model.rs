@@ -93,6 +93,29 @@ pub struct OverlayConfig {
     pub themes: BTreeMap<String, String>,
 }
 
+impl OverlayConfig {
+    /// Puts a top likes box on every layout that has none.
+    pub fn add_top_likes(&mut self) {
+        for profile in self.profiles.values_mut() {
+            let shows_likes = |w: &Widget| w.kind == "leaderboard" && w.settings.get("kind").is_some_and(|k| k == "likes");
+            if profile.widgets.iter().any(|w| shows_likes(w) || w.id == "toplikes") {
+                continue;
+            }
+            let settings = BTreeMap::from([("kind".to_string(), "likes".into()), ("max_items".to_string(), 3.into())]);
+            profile.widgets.push(Widget {
+                id: "toplikes".into(),
+                kind: "leaderboard".into(),
+                x: 700,
+                y: 140,
+                w: 340,
+                h: 220,
+                settings,
+                ..Widget::default()
+            });
+        }
+    }
+}
+
 impl Default for OverlayConfig {
     fn default() -> Self {
         let mut profiles = BTreeMap::new();

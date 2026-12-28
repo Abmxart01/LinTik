@@ -19,6 +19,8 @@ pub struct Settings {
     pub donation: DonationConfig,
     /// Owned by the UI (private HUD, chat dock). Never served over HTTP.
     pub ui: Value,
+    /// Set once the top likes box has been offered, so deleting it sticks.
+    pub toplikes_added: bool,
     pub port: u16,
     pub token: String,
 }
@@ -90,6 +92,10 @@ pub fn load_file(path: &Path) -> Settings {
     }
     if s.donation.secret.len() < 16 {
         s.donation.secret = random_token();
+    }
+    if !s.toplikes_added {
+        s.overlay.add_top_likes();
+        s.toplikes_added = true;
     }
     // Without a music folder every request would answer "song not found".
     if s.music.source == "library" && s.music.library_dir.trim().is_empty() {
@@ -290,7 +296,6 @@ pub fn dispatch(c: Value) -> Result<Value, String> {
             json!({ "player": format!("{base}/player"), "overlay": format!("{base}/overlay"), "editor": format!("{base}/editor#{}", s.settings.token), "running": server::port() != 0 })
         }
         "validate_css" => json!(css::validate(arg_str(&c, "css"))),
-        "top_likes" => json!(s.session.top_likes()),
         "music_view" => s.music.view(),
         "poll" => json!({ "music_state": s.music.view_key(), "notices": crate::player::take_notices(), "inbox": donate::take_inbox(), "donation_status": crate::listen::status() }),
         "player_control" => {
@@ -424,6 +429,22 @@ pub static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[cfg(test)]
 mod load_tests {
+    #[test]
+    fn top_likes_box_is_added_once() {
+        let dir = std::env::temp_dir().join(format!("lintik-likes-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("lintik.json");
+        let boxes = |s: &super::Settings| s.overlay.profiles["default"].widgets.iter().filter(|w| w.id == "toplikes").count();
+        let mut first = super::load_file(&path);
+        assert_eq!(boxes(&first), 1);
+        assert!(first.overlay.validate().is_ok());
+        // Removed by the streamer: it must stay removed.
+        first.overlay.profiles.get_mut("default").unwrap().widgets.retain(|w| w.id != "toplikes");
+        std::fs::write(&path, serde_json::to_string(&first).unwrap()).unwrap();
+        assert_eq!(boxes(&super::load_file(&path)), 0);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
     use super::*;
 
     #[test]
