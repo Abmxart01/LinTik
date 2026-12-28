@@ -513,6 +513,23 @@ QWidget *MainWindow::musicPage()
     l->addLayout(row({label(QStringLiteral("Play requests with")), source}));
     l->addWidget(interrupt);
     l->addWidget(label(QStringLiteral("Aeri: in the app turn on Settings > Connections > Stream Deck. Using it may breach YouTube's terms."), "hint"));
+    auto *testName = new QLineEdit(QStringLiteral("Penonton Tes"));
+    auto *testSong = new QLineEdit();
+    testSong->setPlaceholderText(QStringLiteral("song name, e.g. museo eliza maturan"));
+    l->addWidget(label(QStringLiteral("Test a request without going live"), "section"));
+    auto *testRow = new QHBoxLayout();
+    testRow->addWidget(testName);
+    testRow->addWidget(testSong, 1);
+    testRow->addWidget(button(QStringLiteral("Test !play"), this, [command, testName, testSong]() {
+        const QString song = testSong->text().trimmed();
+        const QString name = testName->text().trimmed();
+        if (song.isEmpty() || name.isEmpty())
+            return;
+        Hub::shared().testEvent(QStringLiteral("chat"), command->text().trimmed() + QLatin1Char(' ') + song, 1, 1, name);
+    }));
+    l->addLayout(testRow);
+    l->addWidget(label(QStringLiteral("The song really plays, and the test shows on your overlays. The cooldown applies per name: "
+                                      "change the name to request again at once."), "hint"));
     auto *player = label(QStringLiteral("Built-in player: add it once per scene (in other scenes use Add > Existing). Viewers hear it; you do not "
                                         "unless monitoring is on. Without a player in the live scene, requests wait."), "hint");
     l->addLayout(row({button(QStringLiteral("Add player to this scene"), this, [player, source]() {

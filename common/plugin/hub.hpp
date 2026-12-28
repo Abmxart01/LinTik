@@ -28,7 +28,8 @@ public:
     void connectChat(const QString &handle = QString());
     void disconnectChat();
 
-    void testEvent(const QString &kind, const QString &text, qint64 count = 1, qint64 value = 1);
+    void testEvent(const QString &kind, const QString &text, qint64 count = 1, qint64 value = 1,
+                   const QString &user = QStringLiteral("Test viewer"));
     void outputTrigger(const char *trigger);
     void runAction(const QJsonObject &action);
 

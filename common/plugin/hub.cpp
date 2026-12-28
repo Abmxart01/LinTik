@@ -295,10 +295,10 @@ void Hub::handleResult(const QJsonObject &result)
     }
 }
 
-void Hub::testEvent(const QString &kind, const QString &text, qint64 count, qint64 value)
+void Hub::testEvent(const QString &kind, const QString &text, qint64 count, qint64 value, const QString &user)
 {
-    const QJsonObject ev{{QStringLiteral("kind"), kind}, {QStringLiteral("user"), QStringLiteral("Test viewer")},
-                         {QStringLiteral("handle"), QStringLiteral("test_viewer")}, {QStringLiteral("text"), text},
+    const QJsonObject ev{{QStringLiteral("kind"), kind}, {QStringLiteral("user"), user},
+                         {QStringLiteral("handle"), user}, {QStringLiteral("text"), text},
                          {QStringLiteral("count"), count}, {QStringLiteral("value"), value}};
     const QJsonObject result = call("test_event", {{QStringLiteral("event"), ev}}).toObject();
     append(result.value(QStringLiteral("event")).toObject());

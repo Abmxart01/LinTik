@@ -106,7 +106,7 @@ function render(item) {
     const idle = !music.now && !editing;
     box.append(el('div', 'muted', idle ? 'Music' : music.paused ? 'Paused' : 'Now playing'),
       el('div', 'music-title', music.now?.title ?? (idle ? 'No song playing' : 'Song title')));
-    if (type === 'player') box.append(el('div', 'muted', music.now ? `Requested by ${music.now.user}` : ''));
+    if (type === 'player') box.append(el('div', 'muted', music.now && music.now.user !== 'Aeri' ? `Requested by ${music.now.user}` : ''));
     body.replaceChildren(box);
   } else if (type === 'goal') {
     const kind = opt(w, 'kind', 'donation');
@@ -207,6 +207,8 @@ src.onopen = () => load().then(() => editing && parent.postMessage({ ready: true
 src.addEventListener('live', e => live(JSON.parse(e.data)));
 src.addEventListener('notice', e => {
   const { text } = JSON.parse(e.data);
+  // Which app plays the music is the streamer's business, not the viewers'.
+  if (/\bAeri\b/.test(text)) return;
   for (const item of widgets.values()) if (item.type === 'chat') chatLine(item, { kind: 'notice', user: 'Music', text, avatar: '' });
 });
 src.addEventListener('music', e => { music = JSON.parse(e.data); refresh(['nowplaying', 'player', 'queue']); });
