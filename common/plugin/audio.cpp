@@ -125,6 +125,36 @@ QString removeEnhancement(const QString &microphone)
     return QStringLiteral("Voice filters removed from %1").arg(microphone);
 }
 
+QString addPlayer(const QString &url)
+{
+    if (!available("browser_source"))
+        return QStringLiteral("This OBS has no Browser source");
+    obs_source_t *current = obs_frontend_get_current_scene();
+    obs_scene_t *scene = obs_scene_from_source(current);
+    if (!scene) {
+        obs_source_release(current);
+        return QStringLiteral("No scene is selected");
+    }
+    obs_data_t *settings = obs_data_create();
+    obs_data_set_string(settings, "url", url.toUtf8().constData());
+    obs_data_set_int(settings, "width", 480);
+    obs_data_set_int(settings, "height", 270);
+    obs_data_set_bool(settings, "reroute_audio", true);
+    obs_data_set_bool(settings, "shutdown", false);
+    obs_data_set_bool(settings, "restart_when_active", false);
+    // The overlay port can change between runs, so refresh an existing player.
+    if (obs_source_t *existing = obs_get_source_by_name("LinTik Player")) {
+        obs_source_update(existing, settings);
+        obs_source_release(existing);
+    }
+    const bool added = addToScene(scene, "browser_source", "LinTik Player", settings);
+    obs_data_release(settings);
+    obs_source_release(current);
+    obs_frontend_save();
+    return added ? QStringLiteral("LinTik Player added to this scene. Place the video where you like.")
+                 : QStringLiteral("LinTik Player is already in this scene");
+}
+
 QString separateSources()
 {
     obs_source_t *current = obs_frontend_get_current_scene();
@@ -140,17 +170,6 @@ QString separateSources()
     if (sourcesOfType(kDesktopType).isEmpty() && available(kDesktopType) &&
         addToScene(scene, kDesktopType, "LinTik Computer Audio", nullptr))
         added << QStringLiteral("LinTik Computer Audio");
-#ifdef _WIN32
-    if (available("wasapi_process_output_capture")) {
-        obs_data_t *settings = obs_data_create();
-        // "title:class:executable", matched by executable name (priority 2).
-        obs_data_set_string(settings, "window", "::ytm-rs.exe");
-        obs_data_set_int(settings, "priority", 2);
-        if (addToScene(scene, "wasapi_process_output_capture", "LinTik Aeri", settings))
-            added << QStringLiteral("LinTik Aeri");
-        obs_data_release(settings);
-    }
-#endif
     obs_source_release(current);
     obs_frontend_save();
     return added.isEmpty() ? QStringLiteral("Already separated: check the audio mixer")

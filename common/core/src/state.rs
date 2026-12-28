@@ -92,8 +92,9 @@ pub fn load_file(path: &Path) -> Settings {
         s.donation.secret = random_token();
     }
     // Without a music folder every request would answer "song not found".
-    if s.music.source == "library" && s.music.library_dir.trim().is_empty() {
-        s.music.source = "aeri".into();
+    // "aeri" is the YouTube setting of earlier builds.
+    if s.music.source == "aeri" || (s.music.source == "library" && s.music.library_dir.trim().is_empty()) {
+        s.music.source = "youtube".into();
     }
     if s.port == 0 {
         s.port = 4747;
@@ -193,7 +194,7 @@ pub fn dispatch(c: Value) -> Result<Value, String> {
             return Ok(Value::Null);
         }
         "server_start" => {
-            crate::aeri::start();
+            crate::player::start();
             let donation = lock().settings.donation.clone();
             // A busy webhook port must not stop the overlay server.
             let _ = donate::apply(&donation);
@@ -203,7 +204,7 @@ pub fn dispatch(c: Value) -> Result<Value, String> {
             return Ok(json!({ "port": actual }));
         }
         "server_stop" => {
-            crate::aeri::stop();
+            crate::player::stop();
             crate::listen::stop();
             donate::stop();
             server::stop();
@@ -285,15 +286,15 @@ pub fn dispatch(c: Value) -> Result<Value, String> {
         }
         "urls" => {
             let base = format!("http://127.0.0.1:{}", server::port());
-            json!({ "overlay": format!("{base}/overlay"), "editor": format!("{base}/editor#{}", s.settings.token), "running": server::port() != 0 })
+            json!({ "player": format!("{base}/player"), "overlay": format!("{base}/overlay"), "editor": format!("{base}/editor#{}", s.settings.token), "running": server::port() != 0 })
         }
         "validate_css" => json!(css::validate(arg_str(&c, "css"))),
         "music_view" => s.music.view(),
-        "poll" => json!({ "notices": crate::aeri::take_notices(), "inbox": donate::take_inbox(), "donation_status": crate::listen::status() }),
+        "poll" => json!({ "music_state": s.music.view_key(), "notices": crate::player::take_notices(), "inbox": donate::take_inbox(), "donation_status": crate::listen::status() }),
         "player_control" => {
-            let handled = s.settings.music.source == "aeri";
+            let handled = s.settings.music.source == "youtube";
             if handled {
-                crate::aeri::control(arg_str(&c, "action"));
+                crate::player::control(&mut s, arg_str(&c, "action"));
             }
             json!({ "handled": handled })
         }
@@ -347,6 +348,8 @@ pub fn dispatch(c: Value) -> Result<Value, String> {
             s.publish_music();
             Value::Null
         }
+        // In YouTube mode the engine itself decides when the next song starts.
+        "music_advance" if s.settings.music.source == "youtube" => Value::Null,
         "music_advance" => {
             let cfg = s.settings.music.clone();
             let next = s.music.advance(&cfg);
@@ -403,11 +406,11 @@ mod load_tests {
     use super::*;
 
     #[test]
-    fn requests_go_to_aeri_unless_a_music_folder_is_set() {
+    fn requests_go_to_youtube_unless_a_music_folder_is_set() {
         let dir = std::env::temp_dir().join(format!("lintik-load-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("lintik.json");
-        assert_eq!(load_file(&path).music.source, "aeri");
+        assert_eq!(load_file(&path).music.source, "youtube");
         std::fs::write(&path, r#"{"music":{"library_dir":"/music"}}"#).unwrap();
         assert_eq!(load_file(&path).music.source, "library");
         std::fs::remove_dir_all(dir).unwrap();

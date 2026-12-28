@@ -4,6 +4,9 @@ use std::path::Path;
 
 const AUDIO_EXT: &[&str] = &["mp3", "ogg", "opus", "flac", "wav", "m4a", "aac"];
 const HISTORY_MAX: usize = 100;
+/// A YouTube request that is still to be looked up, and one that was found.
+pub const QUERY: &str = "ytq:";
+pub const VIDEO: &str = "yt:";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Track {
@@ -25,10 +28,8 @@ pub struct Request {
 #[serde(default)]
 pub struct MusicConfig {
     pub enabled: bool,
-    /// "library" (local files) or "aeri" (Aeri, a YouTube Music client).
+    /// "youtube" (played by the LinTik Player page) or "library" (local files).
     pub source: String,
-    /// Aeri: cut the current song for a request, unless it is itself a request.
-    pub interrupt: bool,
     pub request_command: String,
     pub cancel_command: String,
     pub library_dir: String,
@@ -51,7 +52,6 @@ impl Default for MusicConfig {
         Self {
             enabled: true,
             source: "library".into(),
-            interrupt: true,
             request_command: "!play".into(),
             cancel_command: "!cancel".into(),
             library_dir: String::new(),
@@ -76,6 +76,8 @@ pub struct Music {
     pub queue: Vec<Request>,
     pub now: Option<Request>,
     pub paused: bool,
+    /// The streamer pressed Stop: start nothing until Play or Skip.
+    pub halted: bool,
     pub history: VecDeque<Request>,
     next_id: u64,
     last_request: HashMap<String, u64>,
@@ -181,9 +183,9 @@ impl Music {
         if self.queue.iter().filter(|r| r.handle == key).count() >= cfg.per_user_limit {
             return Err("you reached your request limit".into());
         }
-        // Aeri requests are searched later, off the chat thread, once the request is approved.
-        let track = if cfg.source == "aeri" {
-            Track { title: query.to_string(), uri: format!("{}{}", crate::aeri::PREFIX, query.to_lowercase()) }
+        // YouTube requests are looked up later, off the chat thread.
+        let track = if cfg.source == "youtube" {
+            Track { title: query.to_string(), uri: format!("{QUERY}{}", query.to_lowercase()) }
         } else {
             search(&self.library, query, 1).first().map(|t| (*t).clone()).ok_or("song not found in the local folder")?
         };
@@ -212,13 +214,18 @@ impl Music {
         self.queue.retain(|r| r.id != id);
     }
 
-    /// Moves a request that another player took over into the history.
-    pub fn complete(&mut self, id: u64) {
-        if let Some(i) = self.queue.iter().position(|r| r.id == id) {
-            let done = self.queue.remove(i);
-            self.history.push_front(done);
-            self.history.truncate(HISTORY_MAX);
+    /// Gives a looked-up request its video. A song that is already waiting or
+    /// playing is dropped instead, and `false` returned.
+    pub fn resolve(&mut self, id: u64, video: &str, title: &str) -> bool {
+        let uri = format!("{VIDEO}{video}");
+        let duplicate = self.queue.iter().any(|r| r.id != id && r.track.uri == uri)
+            || self.now.as_ref().is_some_and(|r| r.track.uri == uri);
+        if duplicate {
+            self.remove(id);
+        } else if let Some(r) = self.queue.iter_mut().find(|r| r.id == id) {
+            r.track = Track { title: title.into(), uri };
         }
+        !duplicate
     }
 
     pub fn move_by(&mut self, id: u64, delta: i32) {
@@ -229,6 +236,19 @@ impl Music {
         }
     }
 
+    /// Whether the current source can play this entry now.
+    fn playable(cfg: &MusicConfig, uri: &str) -> bool {
+        if cfg.source == "youtube" {
+            uri.starts_with(VIDEO)
+        } else {
+            !uri.starts_with(VIDEO) && !uri.starts_with(QUERY)
+        }
+    }
+
+    pub fn has_next(&self, cfg: &MusicConfig) -> bool {
+        self.queue.iter().any(|r| r.approved && Self::playable(cfg, &r.track.uri))
+    }
+
     /// Ends the current track (finished or skipped) and starts the next approved one.
     pub fn advance(&mut self, cfg: &MusicConfig) -> Option<Request> {
         if let Some(done) = self.now.take() {
@@ -236,14 +256,16 @@ impl Music {
             self.history.truncate(HISTORY_MAX);
         }
         self.paused = false;
-        if cfg.source == "aeri" {
-            return None;
-        }
-        if let Some(i) = self.queue.iter().position(|r| r.approved && !r.track.uri.starts_with(crate::aeri::PREFIX)) {
+        self.halted = false;
+        if let Some(i) = self.queue.iter().position(|r| r.approved && Self::playable(cfg, &r.track.uri)) {
             self.now = Some(self.queue.remove(i));
-        } else if let Some(list) = cfg.playlists.get(&cfg.autoplay_playlist).filter(|l| !l.is_empty()) {
-            let track = list[self.autoplay_pos % list.len()].clone();
+        } else if let Some(list) = cfg.playlists.get(&cfg.autoplay_playlist).filter(|l| l.iter().any(|t| Self::playable(cfg, &t.uri))) {
+            let mut track = list[self.autoplay_pos % list.len()].clone();
             self.autoplay_pos = self.autoplay_pos.wrapping_add(1);
+            while !Self::playable(cfg, &track.uri) {
+                track = list[self.autoplay_pos % list.len()].clone();
+                self.autoplay_pos = self.autoplay_pos.wrapping_add(1);
+            }
             self.now = Some(self.make(track, "Playlist", "", true));
         }
         self.now.clone()
@@ -255,6 +277,13 @@ impl Music {
             self.history.truncate(HISTORY_MAX);
         }
         self.paused = false;
+        self.halted = true;
+    }
+
+    /// Changes whenever the queue or the current song does.
+    pub fn view_key(&self) -> String {
+        let queue: Vec<_> = self.queue.iter().map(|r| (r.id, &r.track.title, r.approved)).collect();
+        serde_json::json!([self.now.as_ref().map(|r| r.id), self.paused, queue]).to_string()
     }
 
     /// Full view for the streamer UI (includes file paths).

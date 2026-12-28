@@ -318,7 +318,7 @@ QWidget *MainWindow::musicPage()
     l->addWidget(now);
     l->addLayout(row({button(QStringLiteral("Play / Pause"), this, []() {
                           Hub &h = Hub::shared();
-                          if (settings().value(QStringLiteral("music")).toObject().value(QStringLiteral("source")).toString() == QStringLiteral("aeri")
+                          if (settings().value(QStringLiteral("music")).toObject().value(QStringLiteral("source")).toString() == QStringLiteral("youtube")
                               || call("music_view").toObject().value(QStringLiteral("now")).isObject())
                               h.togglePause();
                           else
@@ -380,10 +380,8 @@ QWidget *MainWindow::musicPage()
     auto *enabled = check(QStringLiteral("Accept requests from chat"), m.value(QStringLiteral("enabled")).toBool(true));
     auto *approval = check(QStringLiteral("I approve each request"), m.value(QStringLiteral("require_approval")).toBool(true));
     auto *monitor = check(QStringLiteral("Monitor in my headphones"), m.value(QStringLiteral("monitor")).toBool());
-    auto *aeri = check(QStringLiteral("Play requests in Aeri (YouTube Music) instead of the local folder"),
-                       m.value(QStringLiteral("source")).toString() == QStringLiteral("aeri"));
-    auto *interrupt = check(QStringLiteral("Start requests at once (never cuts another viewer's request)"),
-                            m.value(QStringLiteral("interrupt")).toBool(true));
+    auto *youtube = check(QStringLiteral("Play requests from YouTube (nothing to download)"),
+                          m.value(QStringLiteral("source")).toString() == QStringLiteral("youtube"));
     auto *command = new QLineEdit(m.value(QStringLiteral("request_command")).toString());
     auto *cancel = new QLineEdit(m.value(QStringLiteral("cancel_command")).toString());
     auto *cooldown = spin(0, 3600, m.value(QStringLiteral("cooldown_sec")).toInt());
@@ -404,8 +402,7 @@ QWidget *MainWindow::musicPage()
     auto save = [=](const QJsonObject *playlists) {
         QJsonObject cfg = settings().value(QStringLiteral("music")).toObject();
         cfg[QStringLiteral("enabled")] = enabled->isChecked();
-        cfg[QStringLiteral("source")] = aeri->isChecked() ? QStringLiteral("aeri") : QStringLiteral("library");
-        cfg[QStringLiteral("interrupt")] = interrupt->isChecked();
+        cfg[QStringLiteral("source")] = youtube->isChecked() ? QStringLiteral("youtube") : QStringLiteral("library");
         cfg[QStringLiteral("require_approval")] = approval->isChecked();
         cfg[QStringLiteral("monitor")] = monitor->isChecked();
         cfg[QStringLiteral("request_command")] = command->text().trimmed();
@@ -507,9 +504,14 @@ QWidget *MainWindow::musicPage()
     l->addWidget(enabled);
     l->addWidget(approval);
     l->addWidget(monitor);
-    l->addWidget(aeri);
-    l->addWidget(interrupt);
-    l->addWidget(label(QStringLiteral("Unofficial app, use at your own risk. In Aeri turn on Settings > Connections > Stream Deck. No API key is needed."), "hint"));
+    l->addWidget(youtube);
+    auto *player = label(QStringLiteral("Add the player once per scene (in other scenes use Add > Existing). Viewers hear it; you do not "
+                                        "unless monitoring is on. Without a player in the live scene, requests wait."), "hint");
+    l->addLayout(row({button(QStringLiteral("Add player to this scene"), this, [player]() {
+                          player->setText(audio::addPlayer(call("urls").toObject().value(QStringLiteral("player")).toString()));
+                          Hub::shared().applyMusicSettings();
+                      })}));
+    l->addWidget(player);
     auto *form = new QFormLayout();
     form->addRow(QStringLiteral("Request command"), command);
     form->addRow(QStringLiteral("Cancel command"), cancel);
@@ -769,13 +771,8 @@ QWidget *MainWindow::audioPage()
     l->addWidget(separated);
     l->addWidget(label(QStringLiteral("Local music folder: viewers hear it and you do not, unless \"Monitor in my headphones\" is on "
                                       "(Music Request page)."), "hint"));
-#ifdef _WIN32
-    l->addWidget(label(QStringLiteral("Aeri: viewers hear it through the \"LinTik Aeri\" source. So that you do not hear it, set Aeri's output in "
-                                      "the Windows volume mixer to a device you are not listening to. It must also differ from the device that "
-                                      "OBS captures as computer audio, or viewers hear the music twice."), "hint"));
-    l->addLayout(row({button(QStringLiteral("Open Windows volume mixer"), this,
-                             []() { QDesktopServices::openUrl(QUrl(QStringLiteral("ms-settings:apps-volume"))); })}));
-#endif
+    l->addWidget(label(QStringLiteral("YouTube requests: the \"LinTik Player\" source has its own mixer channel. Viewers hear it; turn on "
+                                      "monitoring only if you want to hear it too."), "hint"));
     refresh();
     l->addStretch();
     return area;

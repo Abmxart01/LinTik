@@ -86,9 +86,17 @@ pub fn stop() {
     }
 }
 
+/// The player page frames YouTube, which also refuses to play without a referrer.
+const PLAYER_CSP: &str = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; \
+frame-src https://www.youtube.com; base-uri 'none'; form-action 'none'";
+
 fn respond(s: &mut TcpStream, status: &str, ctype: &str, body: &[u8]) -> std::io::Result<()> {
+    respond_as(s, status, ctype, body, "no-referrer", CSP)
+}
+
+fn respond_as(s: &mut TcpStream, status: &str, ctype: &str, body: &[u8], referrer: &str, csp: &str) -> std::io::Result<()> {
     write!(s, "HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nCache-Control: no-store\r\n\
-X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: {CSP}\r\nConnection: close\r\n\r\n", body.len())?;
+X-Content-Type-Options: nosniff\r\nReferrer-Policy: {referrer}\r\nContent-Security-Policy: {csp}\r\nConnection: close\r\n\r\n", body.len())?;
     s.write_all(body)
 }
 
@@ -113,6 +121,7 @@ fn handle(mut stream: TcpStream, stopping: &AtomicBool) -> std::io::Result<()> {
     let target = parts.next().unwrap_or("").to_string();
     let path = target.split(['?', '#']).next().unwrap_or("").to_string();
     let (mut host, mut token, mut length) = (String::new(), String::new(), 0usize);
+    let mut from_player = false;
     loop {
         let mut h = String::new();
         if reader.read_line(&mut h)? == 0 || h.trim().is_empty() {
@@ -122,6 +131,7 @@ fn handle(mut stream: TcpStream, stopping: &AtomicBool) -> std::io::Result<()> {
             match k.to_ascii_lowercase().as_str() {
                 "host" => host = v.trim().to_string(),
                 "x-lintik-token" => token = v.trim().to_string(),
+                "x-lintik-player" => from_player = true,
                 "content-length" => length = v.trim().parse().unwrap_or(usize::MAX),
                 _ => {}
             }
@@ -140,6 +150,21 @@ fn handle(mut stream: TcpStream, stopping: &AtomicBool) -> std::io::Result<()> {
         ("GET", "/overlay.js") => respond(&mut stream, "200 OK", JS, include_bytes!("../../web/overlay.js")),
         ("GET", "/editor") => respond(&mut stream, "200 OK", HTML, include_bytes!("../../web/editor.html")),
         ("GET", "/editor.js") => respond(&mut stream, "200 OK", JS, include_bytes!("../../web/editor.js")),
+        ("GET", "/player") => respond_as(&mut stream, "200 OK", HTML, include_bytes!("../../web/player.html"),
+            "strict-origin-when-cross-origin", PLAYER_CSP),
+        ("GET", "/player.js") => respond(&mut stream, "200 OK", JS, include_bytes!("../../web/player.js")),
+        ("GET", "/api/player") => reply_json(&mut stream, "200 OK", crate::player::now_playing()),
+        // Another website cannot send this header without a preflight, which fails here.
+        ("POST", "/api/player/done") if from_player && length <= 256 => {
+            reader.set_limit(length as u64);
+            let mut body = Vec::with_capacity(length);
+            reader.read_to_end(&mut body)?;
+            let v: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+            if let Some(id) = v["id"].as_u64() {
+                crate::player::done(id, v["ok"] == true);
+            }
+            reply_json(&mut stream, "200 OK", json!({}))
+        }
         ("GET", "/api/state") => reply_json(&mut stream, "200 OK", overlay_state()),
         ("GET", "/events") => sse(stream, stopping),
         ("POST", "/api/overlay" | "/api/validate" | "/api/test") => {

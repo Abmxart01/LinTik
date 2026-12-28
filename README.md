@@ -18,7 +18,7 @@ LinTik is an independent community plugin. It is not affiliated with TikTok or S
 - **TikTok Live service** in Settings > Stream (from TikLite), live chat dock with search, filters and pause.
 - **Streamer HUD**: private always-on-top window with chat, gifts, follows, viewers and likes. Resizable, click-through, global OBS hotkeys.
 - **Overlays**: live chat, gift and follow alerts, like and viewer counters, music player, queue and now playing. Editor with drag, resize, layers, profiles, CSS editor, import/export.
-- **Music requests**: `!play <song>` and `!cancel`, approval, cooldown, per-viewer limit, queue capacity, blocked viewers, playlists, history. Audio plays through OBS.
+- **Music requests**: `!play <song>` and `!cancel`, played from YouTube without downloading (or from local files), approval, cooldown, per-viewer limit, queue capacity, blocked viewers, playlists, history. Audio plays through OBS.
 - **Donations**: paste one value to get Saweria and Trakteer alerts, goal bar and top-supporter leaderboard.
 - **Audio**: one-click voice filters for the microphone and separate mic, computer and music sources.
 - **Automation**: react to chat, gifts, follows, shares, like milestones, viewer counts, stream and recording state by switching scenes, showing or hiding sources, changing volume or playing sounds.

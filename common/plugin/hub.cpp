@@ -88,6 +88,12 @@ Hub::Hub()
         QStringList lines;
         for (auto it = status.begin(); it != status.end(); ++it)
             lines << QStringLiteral("%1: %2").arg(it.key(), it.value().toString());
+        static QString musicState;
+        const QString songs = result.value(QStringLiteral("music_state")).toString();
+        if (songs != musicState) {
+            musicState = songs;
+            emit musicChanged();
+        }
         // Only on change, so that a message about a bad input stays readable.
         const QString connection = lines.join(QStringLiteral("   "));
         static QString shown;
@@ -486,14 +492,17 @@ void Hub::stopMusic()
 
 void Hub::applyMusicSettings()
 {
-    Source source(obs_get_source_by_name(kMusicName));
-    if (!source.ptr)
-        return;
     const QJsonObject music = settings().value(QStringLiteral("music")).toObject();
-    obs_source_set_volume(source, static_cast<float>(qBound(0, music.value(QStringLiteral("volume")).toInt(60), 100)) / 100.0f);
-    obs_source_set_monitoring_type(source, music.value(QStringLiteral("monitor")).toBool()
-                                               ? OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT
-                                               : OBS_MONITORING_TYPE_NONE);
+    // The local folder player and the YouTube player share these settings.
+    for (const char *name : {kMusicName, "LinTik Player"}) {
+        Source source(obs_get_source_by_name(name));
+        if (!source.ptr)
+            continue;
+        obs_source_set_volume(source, static_cast<float>(qBound(0, music.value(QStringLiteral("volume")).toInt(60), 100)) / 100.0f);
+        obs_source_set_monitoring_type(source, music.value(QStringLiteral("monitor")).toBool()
+                                                   ? OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT
+                                                   : OBS_MONITORING_TYPE_NONE);
+    }
 }
 
 void Hub::releaseSources()

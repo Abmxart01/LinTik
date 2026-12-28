@@ -13,6 +13,10 @@ QStringList microphones();
 QString enhanceVoice(const QString &microphone);
 QString removeEnhancement(const QString &microphone);
 
+/// Adds the Browser Source that plays YouTube requests to the current scene,
+/// with its sound in the OBS mixer.
+QString addPlayer(const QString &url);
+
 /// Makes sure mic, computer audio and music each have their own mixer source.
 QString separateSources();
 

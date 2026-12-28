@@ -32,30 +32,29 @@ The HUD is a separate desktop window and is never part of the overlay. Show, hid
 
 ## Music
 
-Choose a folder of audio files (mp3, ogg, opus, flac, wav, m4a, aac) on the **Music Request** page, or queue a direct audio URL you are licensed to stream. LinTik does not download from streaming services and does not bypass DRM. Viewers type `!play <name>`; `!cancel` removes their request. Chat requests (and approved ones) start automatically; songs you queue yourself start when you press Play. Audio plays through the OBS source "LinTik Music" on output channel 40. Music licensing for your stream is your responsibility.
+Viewers type `!play <name>`; `!cancel` removes their request. By default requests are played from YouTube: nothing is downloaded and no other program or API key is needed.
 
-### YouTube Music through Aeri (optional)
+1. In OBS, open the LinTik dock, go to **Music Request** and press **Add player to this scene**. This creates the browser source **LinTik Player**. In your other scenes, use **Add > Existing** and pick the same source; do not create a second player.
+2. Keep **Play requests from YouTube (nothing to download)** ticked and save.
+3. **I approve each request** is on by default, so approve requests on the same page, or untick it to let them start by themselves.
 
-[Aeri](https://aerimusic.app/) is an **unofficial** YouTube Music app. Using it may breach YouTube's terms, and playing copyrighted songs on LIVE can get the stream muted or penalised.
+The queue plays in order. A song that is not found or is already queued is dropped with a notice. A video that does not allow embedding, fails, or does not start within 25 seconds is skipped. If the player is not open, requests wait in the queue.
 
-1. In Aeri, open **Settings > Connections** and turn on **Stream Deck** (its local remote control).
-2. In LinTik, open **Music Request**, tick **Play requests in Aeri** and save. This is already ticked when no music folder is set.
-3. Open **Audio** and press **Separate mic, computer and music** to add the Aeri capture source (Windows).
+Limits:
 
-No API key is needed. LinTik looks songs up through the search endpoint of the YouTube Music web page. That endpoint is not a public API, so YouTube can change or block it without notice.
+- YouTube may show ads inside the player.
+- Songs are looked up through the search endpoint of the YouTube Music web page. It is not a public API, so YouTube can change or block it without notice.
+- Playing copyrighted songs on LIVE can get the stream muted or penalised. Music licensing for your stream is your responsibility.
 
-With **Start requests at once** ticked, a request cuts whatever normal song is playing. If another viewer's request is playing, the new one plays right after it. While this mode is on, the local folder and LinTik volume do not apply. Aeri's remote control has no password: any program on this computer can control it.
+**Local files instead:** untick the YouTube option and choose a folder of audio files (mp3, ogg, opus, flac, wav, m4a, aac), or queue a direct audio URL you are licensed to stream. These play through the OBS source "LinTik Music" on output channel 40. LinTik does not download from streaming services and does not bypass DRM.
 
 ## Audio
 
 **Clear voice:** choose your microphone and press **Make my voice clear**. LinTik adds OBS filters for noise removal, noise gate, voice EQ, compressor and limiter. **Remove** takes them away again. Pressing the button again resets them. The filters cannot repair distortion made before OBS: if your voice already crackles, lower the microphone level in your system settings. If quiet words get cut off, lower the thresholds of **LinTik Noise Gate** in the source's filters.
 
-**Separate audio:** the button makes sure your microphone and computer audio each have their own mixer source, and on Windows adds **LinTik Aeri**. Sources are added to the current scene only; use **Add > Existing** in your other scenes.
+**Separate audio:** the button makes sure your microphone and computer audio each have their own mixer source. Sources are added to the current scene only; use **Add > Existing** in your other scenes.
 
-**Music for viewers only:**
-
-- Local music folder: leave **Monitor in my headphones** off on the **Music Request** page.
-- Aeri (Windows): press **Open Windows volume mixer** and set Aeri's output to a device you are not listening to (for example a monitor output with no speakers, or a virtual audio cable). It must also differ from the device OBS captures as computer audio, otherwise viewers hear the music twice.
+**Music for viewers only:** **LinTik Player** and **LinTik Music** have their own mixer channels. Leave **Monitor in my headphones** off on the **Music Request** page: viewers hear the music and you do not.
 
 ## Donations (Saweria and Trakteer)
 
