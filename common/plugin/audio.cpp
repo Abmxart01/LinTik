@@ -1,4 +1,5 @@
 #include "audio.hpp"
+#include "lintik.hpp"
 
 #include <obs-frontend-api.h>
 #include <obs-module.h>
@@ -170,6 +171,18 @@ QString separateSources()
     if (sourcesOfType(kDesktopType).isEmpty() && available(kDesktopType) &&
         addToScene(scene, kDesktopType, "LinTik Computer Audio", nullptr))
         added << QStringLiteral("LinTik Computer Audio");
+#ifdef _WIN32
+    const QString player = settings().value(QStringLiteral("music")).toObject().value(QStringLiteral("source")).toString();
+    if (player == QStringLiteral("aeri") && available("wasapi_process_output_capture")) {
+        obs_data_t *capture = obs_data_create();
+        // "title:class:executable", matched by executable name (priority 2).
+        obs_data_set_string(capture, "window", "::ytm-rs.exe");
+        obs_data_set_int(capture, "priority", 2);
+        if (addToScene(scene, "wasapi_process_output_capture", "LinTik Aeri", capture))
+            added << QStringLiteral("LinTik Aeri");
+        obs_data_release(capture);
+    }
+#endif
     obs_source_release(current);
     obs_frontend_save();
     return added.isEmpty() ? QStringLiteral("Already separated: check the audio mixer")

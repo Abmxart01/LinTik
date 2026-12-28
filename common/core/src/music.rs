@@ -28,8 +28,11 @@ pub struct Request {
 #[serde(default)]
 pub struct MusicConfig {
     pub enabled: bool,
-    /// "youtube" (played by the LinTik Player page) or "library" (local files).
+    /// "youtube" (played by the LinTik Player page), "aeri" (handed to the
+    /// Aeri app) or "library" (local files).
     pub source: String,
+    /// Aeri: cut the current song for a request, unless it is itself a request.
+    pub interrupt: bool,
     pub request_command: String,
     pub cancel_command: String,
     pub library_dir: String,
@@ -52,6 +55,7 @@ impl Default for MusicConfig {
         Self {
             enabled: true,
             source: "library".into(),
+            interrupt: true,
             request_command: "!play".into(),
             cancel_command: "!cancel".into(),
             library_dir: String::new(),
@@ -186,6 +190,8 @@ impl Music {
         // YouTube requests are looked up later, off the chat thread.
         let track = if cfg.source == "youtube" {
             Track { title: query.to_string(), uri: format!("{QUERY}{}", query.to_lowercase()) }
+        } else if cfg.source == "aeri" {
+            Track { title: query.to_string(), uri: format!("{}{}", crate::aeri::PREFIX, query.to_lowercase()) }
         } else {
             search(&self.library, query, 1).first().map(|t| (*t).clone()).ok_or("song not found in the local folder")?
         };
@@ -236,12 +242,21 @@ impl Music {
         }
     }
 
-    /// Whether the current source can play this entry now.
+    /// Moves a request that another player took over into the history.
+    pub fn complete(&mut self, id: u64) {
+        if let Some(i) = self.queue.iter().position(|r| r.id == id) {
+            let done = self.queue.remove(i);
+            self.history.push_front(done);
+            self.history.truncate(HISTORY_MAX);
+        }
+    }
+
+    /// Whether LinTik itself can play this entry now.
     fn playable(cfg: &MusicConfig, uri: &str) -> bool {
-        if cfg.source == "youtube" {
-            uri.starts_with(VIDEO)
-        } else {
-            !uri.starts_with(VIDEO) && !uri.starts_with(QUERY)
+        match cfg.source.as_str() {
+            "youtube" => uri.starts_with(VIDEO),
+            "aeri" => false,
+            _ => ![VIDEO, QUERY, crate::aeri::PREFIX].iter().any(|p| uri.starts_with(p)),
         }
     }
 

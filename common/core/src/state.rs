@@ -92,8 +92,7 @@ pub fn load_file(path: &Path) -> Settings {
         s.donation.secret = random_token();
     }
     // Without a music folder every request would answer "song not found".
-    // "aeri" is the YouTube setting of earlier builds.
-    if s.music.source == "aeri" || (s.music.source == "library" && s.music.library_dir.trim().is_empty()) {
+    if s.music.source == "library" && s.music.library_dir.trim().is_empty() {
         s.music.source = "youtube".into();
     }
     if s.port == 0 {
@@ -195,6 +194,7 @@ pub fn dispatch(c: Value) -> Result<Value, String> {
         }
         "server_start" => {
             crate::player::start();
+            crate::aeri::start();
             let donation = lock().settings.donation.clone();
             // A busy webhook port must not stop the overlay server.
             let _ = donate::apply(&donation);
@@ -205,6 +205,7 @@ pub fn dispatch(c: Value) -> Result<Value, String> {
         }
         "server_stop" => {
             crate::player::stop();
+            crate::aeri::stop();
             crate::listen::stop();
             donate::stop();
             server::stop();
@@ -292,10 +293,18 @@ pub fn dispatch(c: Value) -> Result<Value, String> {
         "music_view" => s.music.view(),
         "poll" => json!({ "music_state": s.music.view_key(), "notices": crate::player::take_notices(), "inbox": donate::take_inbox(), "donation_status": crate::listen::status() }),
         "player_control" => {
-            let handled = s.settings.music.source == "youtube";
-            if handled {
-                crate::player::control(&mut s, arg_str(&c, "action"));
-            }
+            let action = arg_str(&c, "action");
+            let handled = match s.settings.music.source.as_str() {
+                "youtube" => {
+                    crate::player::control(&mut s, action);
+                    true
+                }
+                "aeri" => {
+                    crate::aeri::control(action);
+                    true
+                }
+                _ => false,
+            };
             json!({ "handled": handled })
         }
         "connect_donations" => {
@@ -348,8 +357,8 @@ pub fn dispatch(c: Value) -> Result<Value, String> {
             s.publish_music();
             Value::Null
         }
-        // In YouTube mode the engine itself decides when the next song starts.
-        "music_advance" if s.settings.music.source == "youtube" => Value::Null,
+        // With YouTube or Aeri the engine itself decides what starts next.
+        "music_advance" if s.settings.music.source != "library" => Value::Null,
         "music_advance" => {
             let cfg = s.settings.music.clone();
             let next = s.music.advance(&cfg);
@@ -400,6 +409,10 @@ mod tests {
         assert!(s.set_overlay(json!({ "active_profile": "nope", "profiles": {} })).is_err());
     }
 }
+
+/// Tests that use the global state take this so they do not disturb each other.
+#[cfg(test)]
+pub static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[cfg(test)]
 mod load_tests {

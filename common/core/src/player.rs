@@ -17,7 +17,7 @@ static NOTICES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// When the player page last asked what to play.
 static SEEN: Mutex<Option<Instant>> = Mutex::new(None);
 
-fn notify(text: String) {
+pub(crate) fn notify(text: String) {
     server::publish("notice", &json!({ "text": text }));
     let mut n = NOTICES.lock().unwrap_or_else(|e| e.into_inner());
     if n.len() < 50 {
@@ -186,7 +186,7 @@ const SONGS_ONLY: &str = "EgWKAQIIAWoMEA4QChADEAQQCRAF";
 /// First song for a query: (video id, title). Uses the search endpoint of the
 /// YouTube Music web page, which needs no API key or sign-in. It is not a
 /// public API, so YouTube can change it without notice.
-fn youtube_search(query: &str) -> Result<Option<(String, String)>, String> {
+pub(crate) fn youtube_search(query: &str) -> Result<Option<(String, String)>, String> {
     let client = reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(8))
         .build()
@@ -259,6 +259,7 @@ mod tests {
 
     #[test]
     fn queue_runs_in_order_without_skipping_or_repeating() {
+        let _guard = state::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let ask = |user: &str, text: &str, at| {
             let mut s = state::lock();
             let cfg = s.settings.music.clone();
