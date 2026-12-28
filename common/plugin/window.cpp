@@ -515,7 +515,12 @@ QWidget *MainWindow::musicPage()
     l->addWidget(label(QStringLiteral("Aeri: in the app turn on Settings > Connections > Stream Deck. Using it may breach YouTube's terms."), "hint"));
     auto *player = label(QStringLiteral("Built-in player: add it once per scene (in other scenes use Add > Existing). Viewers hear it; you do not "
                                         "unless monitoring is on. Without a player in the live scene, requests wait."), "hint");
-    l->addLayout(row({button(QStringLiteral("Add player to this scene"), this, [player]() {
+    l->addLayout(row({button(QStringLiteral("Add player to this scene"), this, [player, source]() {
+                          if (source->currentData().toString() == QStringLiteral("aeri")) {
+                              player->setText(QStringLiteral("Aeri plays the music itself, so there is no video player to add. For the on-screen "
+                                                             "box, add the Overlays page URL as a Browser Source."));
+                              return;
+                          }
                           player->setText(audio::addPlayer(call("urls").toObject().value(QStringLiteral("player")).toString()));
                           Hub::shared().applyMusicSettings();
                       })}));

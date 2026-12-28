@@ -101,9 +101,11 @@ function render(item) {
     body.replaceChildren(el('div', type === 'viewers' ? 'viewer-counter' : 'like-counter',
       `${opt(w, 'label', type === 'viewers' ? 'Viewers' : 'Likes')} ${Number(n).toLocaleString('en-US')}`));
   } else if (type === 'nowplaying' || type === 'player') {
-    if (!music.now && !editing) return body.replaceChildren();
+    if (!music.now && !editing && type !== 'player') return body.replaceChildren();
     const box = el('div', type === 'player' ? 'music-player' : 'now-playing');
-    box.append(el('div', 'muted', music.paused ? 'Paused' : 'Now playing'), el('div', 'music-title', music.now?.title ?? 'Song title'));
+    const idle = !music.now && !editing;
+    box.append(el('div', 'muted', idle ? 'Music' : music.paused ? 'Paused' : 'Now playing'),
+      el('div', 'music-title', music.now?.title ?? (idle ? 'No song playing' : 'Song title')));
     if (type === 'player') box.append(el('div', 'muted', music.now ? `Requested by ${music.now.user}` : ''));
     body.replaceChildren(box);
   } else if (type === 'goal') {

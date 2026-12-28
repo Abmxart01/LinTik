@@ -75,7 +75,7 @@ impl Default for Profile {
                 w("viewers", 320, 40, 260, 80),
                 w("nowplaying", 40, 1760, 620, 100),
                 Widget { visible: false, ..w("queue", 700, 1100, 340, 420) },
-                Widget { visible: false, ..w("player", 700, 1560, 340, 180) },
+                w("player", 700, 1560, 340, 180),
                 w("donation", 40, 560, 620, 200),
                 Widget { visible: false, ..w("goal", 40, 150, 620, 90) },
                 Widget { visible: false, ..w("leaderboard", 700, 260, 340, 360) },

@@ -197,7 +197,9 @@ impl Player {
                     if let Some(p) = &mut self.pending {
                         p.skip = false;
                     }
-                } else if p.since.elapsed() > Duration::from_secs(if p.skip { 15 } else { 900 }) {
+                } else if p.since.elapsed() > Duration::from_secs(900)
+                    || (p.since.elapsed() > Duration::from_secs(15) && (p.skip || !upcoming(&self.snapshot, &p.video)))
+                {
                     self.pending = None;
                 }
                 return;
@@ -236,6 +238,11 @@ impl Player {
         }
         notify(format!("Up next for {user}: {title}"));
     }
+}
+
+/// Whether Aeri still has this video in its Up next list.
+fn upcoming(snapshot: &Value, video: &str) -> bool {
+    snapshot["up_next"].as_array().is_some_and(|rows| rows.iter().any(|r| r["id"] == video))
 }
 
 fn show(song: Option<(&str, &str, &str)>, paused: bool) {
