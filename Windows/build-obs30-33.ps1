@@ -6,11 +6,11 @@ $DepsDir = Join-Path $RepoRoot ".deps"
 $Obs30Dir = Join-Path $DepsDir "obs-studio-30.0.0"
 $Qt30Dir = Join-Path $DepsDir "qt6-obs30"
 $BuildDir = Join-Path $WinDir "build-obs30"
-$DistDir = Join-Path $WinDir "dist\tiklite-obs30-33"
+$DistDir = Join-Path $WinDir "dist\lintik-obs30-33"
 $CargoToml = Join-Path $WinDir "Cargo.toml"
 
 $versionMatch = Select-String -Path $CargoToml -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1
-$AppVersion = if ($versionMatch) { $versionMatch.Matches[0].Groups[1].Value } else { "1.1.1" }
+$AppVersion = if ($versionMatch) { $versionMatch.Matches[0].Groups[1].Value } else { "2.0.0" }
 
 Push-Location $WinDir
 try {
@@ -93,9 +93,9 @@ try {
     if (-not (Test-Path $NinjaExe)) { $NinjaExe = (Get-Command ninja -ErrorAction SilentlyContinue).Source }
 
     # Clean old DLL to ensure fresh relink
-    Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $BuildDir "tiklite.dll")
+    Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $BuildDir "lintik.dll")
 
-    Write-Host "[3/4] Compiling OBS 30-33 compatible plugin (tiklite.dll against OBS 30.0.0 + Qt 6.5.3)..."
+    Write-Host "[3/4] Compiling OBS 30-33 compatible plugin (lintik.dll against OBS 30.0.0 + Qt 6.5.3)..."
     $PluginSrc = Join-Path $WinDir "plugin"
     $Qt30Cmake = ($Qt30Dir -replace '\\', '/')
     $Obs30Cmake = ($Obs30Dir -replace '\\', '/')
@@ -106,33 +106,34 @@ try {
     # 4. Stage & ZIP universal OBS 30-33 package
     Write-Host "[4/4] Staging and packaging OBS 30-33 ZIP..."
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $DistDir
-    $BinOut = Join-Path $DistDir "tiklite\bin\64bit"
-    $LocaleOut = Join-Path $DistDir "tiklite\data\locale"
+    $BinOut = Join-Path $DistDir "lintik\bin\64bit"
+    $LocaleOut = Join-Path $DistDir "lintik\data\locale"
     New-Item -ItemType Directory -Force -Path $BinOut, $LocaleOut | Out-Null
-    Copy-Item -Force (Join-Path $BuildDir "tiklite.dll") (Join-Path $BinOut "tiklite.dll")
+    Copy-Item -Force (Join-Path $BuildDir "lintik.dll") (Join-Path $BinOut "lintik.dll")
     Copy-Item -Force (Join-Path $WinDir "data\locale\en-US.ini") (Join-Path $LocaleOut "en-US.ini")
 
     @"
-TikLite v$AppVersion - Windows 64-bit (OBS Studio 30 - 33)
+LinTik v$AppVersion - Windows 64-bit (OBS Studio 30 - 33)
 
 Installation:
-1. Close OBS Studio.
+1. Close OBS Studio. If TikLite is installed, remove its 'tiklite' plugin folder first
+   (LinTik does not load next to TikLite).
 2. Standard OBS Studio (30, 31, 32, or 33):
-   Extract the 'tiklite' folder into:
+   Extract the 'lintik' folder into:
    C:\ProgramData\obs-studio\plugins\
 
 3. OBS Studio Portable:
-   - OBS 33 Portable: extract the 'tiklite' folder into <OBS Portable>\plugins\
-   - OBS 30-32 Portable: extract the 'tiklite' folder into <OBS Portable>\config\obs-studio\plugins\
+   - OBS 33 Portable: extract the 'lintik' folder into <OBS Portable>\plugins\
+   - OBS 30-32 Portable: extract the 'lintik' folder into <OBS Portable>\config\obs-studio\plugins\
 
 4. Open OBS Studio, go to Settings > Stream > Service > select "TikTok Live".
 "@ | Set-Content -Encoding UTF8 (Join-Path $DistDir "README-OBS30-33.txt")
 
     $OfficialDir = Join-Path $RepoRoot "Official-Release\Windows"
     New-Item -ItemType Directory -Force -Path $OfficialDir | Out-Null
-    $ZipPath = Join-Path $OfficialDir "TikLite-$AppVersion-OBS30-33-Portable.zip"
+    $ZipPath = Join-Path $OfficialDir "LinTik-$AppVersion-OBS30-33-Portable.zip"
     Remove-Item -Force -ErrorAction SilentlyContinue $ZipPath
-    Compress-Archive -Path (Join-Path $DistDir "tiklite"), (Join-Path $DistDir "README-OBS30-33.txt") -DestinationPath $ZipPath -Force
+    Compress-Archive -Path (Join-Path $DistDir "lintik"), (Join-Path $DistDir "README-OBS30-33.txt") -DestinationPath $ZipPath -Force
     Write-Host "OBS 30-33 Portable ZIP ready: $ZipPath ($((Get-Item $ZipPath).Length) bytes)"
 
     # 5. Build OBS 30-33 Windows x64 Installer (.exe) via Inno Setup
@@ -149,12 +150,12 @@ Installation:
     if (-not $Iscc) { throw "ISCC.exe not found; cannot build OBS 30-33 installer." }
 
     $IssFile = Join-Path $WinDir "installer.iss"
-    $StagePath = Join-Path $DistDir "tiklite"
+    $StagePath = Join-Path $DistDir "lintik"
     & $Iscc "/DMyAppVersion=$AppVersion" "/DObsTag=OBS30-33" "/DObsRangeLabel=OBS Studio 30-33" "/DObsMinMajor=30" "/DPluginStageDir=$StagePath" $IssFile
     if ($LASTEXITCODE -ne 0) { throw "ISCC failed for OBS 30-33 installer" }
 
-    $SetupDist = Join-Path $WinDir "dist\TikLite-$AppVersion-OBS30-33-Setup.exe"
-    $SetupOfficial = Join-Path $OfficialDir "TikLite-$AppVersion-OBS30-33-Setup.exe"
+    $SetupDist = Join-Path $WinDir "dist\LinTik-$AppVersion-OBS30-33-Setup.exe"
+    $SetupOfficial = Join-Path $OfficialDir "LinTik-$AppVersion-OBS30-33-Setup.exe"
     Copy-Item -Force $SetupDist $SetupOfficial
     Write-Host "OBS 30-33 Installer ready: $SetupOfficial ($((Get-Item $SetupOfficial).Length) bytes)"
 } finally {

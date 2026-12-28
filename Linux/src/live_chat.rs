@@ -41,6 +41,8 @@ pub struct ChatEvent {
     pub text: String,
     pub count: i64,
     pub value: i64,
+    /// Profile picture URL when TikTok includes one; may be empty.
+    pub avatar: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -329,6 +331,7 @@ fn run_chat_worker_inner(
                         kind: "system".to_string(),
                         user: String::new(),
                         handle: String::new(),
+                        avatar: String::new(),
                         text: "Live stream ended.".to_string(),
                         count: 0,
                         value: 0,
@@ -396,6 +399,7 @@ fn resolve_room_id_with_retry(
                             kind: "system".to_string(),
                             user: String::new(),
                             handle: String::new(),
+                            avatar: String::new(),
                             text: "Waiting for TikTok live room to come online...".to_string(),
                             count: 0,
                             value: 0,
@@ -768,6 +772,7 @@ fn run_ws_session(
             kind: "system".to_string(),
             user: String::new(),
             handle: String::new(),
+            avatar: String::new(),
             text: format!("Connected to live chat (room {room_id})."),
             count: 0,
             value: 0,
@@ -948,6 +953,7 @@ fn decode_webcast_response(raw: &[u8]) -> WebcastResponseData {
 struct DecodedUser {
     nickname: String,
     unique_id: String,
+    avatar: String,
 }
 
 impl DecodedUser {
@@ -969,6 +975,17 @@ fn decode_user(raw: &[u8]) -> DecodedUser {
         match (num, field) {
             (3, WireField::Bytes(b)) => u.nickname = bytes_to_string(b),
             (38, WireField::Bytes(b)) => u.unique_id = bytes_to_string(b),
+            // avatarThumb: Image { repeated string url_list = 1 }
+            (9, WireField::Bytes(b)) => {
+                let mut img = ProtoReader::new(b);
+                while let Some((n, f)) = img.next_field() {
+                    if let (1, WireField::Bytes(url)) = (n, f) {
+                        if u.avatar.is_empty() {
+                            u.avatar = bytes_to_string(url);
+                        }
+                    }
+                }
+            }
             _ => {}
         }
     }
@@ -1000,6 +1017,7 @@ fn dispatch_webcast_message(
                         kind: "chat".to_string(),
                         user: user.display_name(),
                         handle: user.unique_id,
+                        avatar: user.avatar,
                         text: clean,
                         count: 1,
                         value: 0,
@@ -1053,6 +1071,7 @@ fn dispatch_webcast_message(
                     kind: "gift".to_string(),
                     user: user.display_name(),
                     handle: user.unique_id,
+                    avatar: user.avatar,
                     text: label,
                     count: qty,
                     value: diamond_count * qty,
@@ -1102,6 +1121,7 @@ fn dispatch_webcast_message(
                     kind: "join".to_string(),
                     user: user.display_name(),
                     handle: user.unique_id,
+                    avatar: user.avatar,
                     text: "joined the live".to_string(),
                     count: 1,
                     value: 0,
@@ -1126,6 +1146,7 @@ fn dispatch_webcast_message(
                         kind: "follow".to_string(),
                         user: user.display_name(),
                         handle: user.unique_id,
+                        avatar: user.avatar,
                         text: "followed the host".to_string(),
                         count: 1,
                         value: 0,
@@ -1138,6 +1159,7 @@ fn dispatch_webcast_message(
                         kind: "share".to_string(),
                         user: user.display_name(),
                         handle: user.unique_id,
+                        avatar: user.avatar,
                         text: "shared the live".to_string(),
                         count: 1,
                         value: 0,
@@ -1254,5 +1276,19 @@ mod tests {
         assert!(parse_check_alive_json(alive_json, "7722898559809014548"));
         let dead_json = r#"{"data":[{"alive":false,"room_id":7722898559809014548,"room_id_str":"7722898559809014548"}],"status_code":0}"#;
         assert!(!parse_check_alive_json(dead_json, "7722898559809014548"));
+    }
+}
+
+#[cfg(test)]
+mod avatar_tests {
+    use super::decode_user;
+
+    #[test]
+    fn decodes_first_avatar_url_and_nickname() {
+        // User { nickname(3): "Ana", avatarThumb(9): Image { url_list(1): "u1", url_list(1): "u2" } }
+        let raw = [0x1a, 3, b'A', b'n', b'a', 0x4a, 8, 0x0a, 2, b'u', b'1', 0x0a, 2, b'u', b'2'];
+        let user = decode_user(&raw);
+        assert_eq!(user.nickname, "Ana");
+        assert_eq!(user.avatar, "u1");
     }
 }

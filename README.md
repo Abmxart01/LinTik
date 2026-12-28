@@ -1,43 +1,43 @@
-# TikLite
+# LinTik
 
-Stream to TikTok Live directly from OBS Studio 30-33 without copying stream keys manually or keeping extra apps open.
+TikTok LIVE streaming plugin for OBS Studio, based on [TikLite](https://github.com/sergioregar/TikLite). LinTik keeps TikLite's sign-in and streaming flow and adds a private streamer HUD, a Browser Source overlay editor with per-widget CSS, chat-driven music requests and event automation.
 
-## Before you install
+LinTik is an independent community plugin. It is not affiliated with TikTok or Streamlabs. Unofficial clients can break when platform APIs change and carry account policy risk. Use at your own discretion.
 
-1. **No TikTok LIVE Studio exclusive features.** Because OBS streams over standard RTMP, features locked to TikTok LIVE Studio (such as Flare and certain native interactive tools) are not available here. You can still manage chat and basic room controls through Live Monitor in your browser or on the TikTok mobile app.
-2. **Third-party integration.** TikLite is an independent community plugin and is not affiliated with TikTok or Streamlabs. Although it uses your approved TikTok LIVE PC access, unofficial third-party clients can break if platform APIs change and carry account policy risks. Use at your own discretion.
+## Status
 
-## Download
-
-| Platform | Download |
+| Target | State |
 | --- | --- |
-| Windows | [TikLite-1.1.1-OBS30-33-Setup.exe](https://github.com/sergioregar/TikLite/releases/download/v1.1.1/TikLite-1.1.1-OBS30-33-Setup.exe) <br> [TikLite-1.1.1-OBS30-33-Portable.zip](https://github.com/sergioregar/TikLite/releases/download/v1.1.1/TikLite-1.1.1-OBS30-33-Portable.zip) |
-| Linux | [TikLite-1.1.1-ubuntu-amd64.deb](https://github.com/sergioregar/TikLite/releases/download/v1.1.1/TikLite-1.1.1-ubuntu-amd64.deb) <br> [TikLite-1.1.1-linux-x86_64.tar.gz](https://github.com/sergioregar/TikLite/releases/download/v1.1.1/TikLite-1.1.1-linux-x86_64.tar.gz) |
-| macOS | Coming soon |
+| Linux x86_64, Ubuntu 24.04, OBS 30.0.2 | Built and tested with local test events and a local RTMP server |
+| Windows x64 | Source and packaging scripts updated, **not built or tested** |
+| Other OBS versions | Not tested |
+| Live TikTok account (sign-in, real chat, gifts, likes) | Not tested for LinTik |
 
-## How it works
+## Features
 
-TikLite adds **TikTok Live** right inside **Settings > Stream > Service**. Sign in once through your browser using **Connect Account**, and your session is stored securely on your PC.
+- **TikTok Live service** in Settings > Stream (from TikLite), live chat dock with search, filters and pause.
+- **Streamer HUD**: private always-on-top window with chat, gifts, follows, viewers and likes. Resizable, click-through, global OBS hotkeys.
+- **Overlays**: live chat, gift and follow alerts, like and viewer counters, music player, queue and now playing. Editor with drag, resize, layers, profiles, CSS editor, import/export.
+- **Music requests**: `!play <song>` and `!cancel`, played from YouTube without downloading (or from local files), approval, cooldown, per-viewer limit, queue capacity, blocked viewers, playlists, history. Audio plays through OBS.
+- **Donations**: paste one value to get Saweria and Trakteer alerts, goal bar and top-supporter leaderboard.
+- **Audio**: one-click voice filters for the microphone and separate mic, computer and music sources.
+- **Automation**: react to chat, gifts, follows, shares, like milestones, viewer counts, stream and recording state by switching scenes, showing or hiding sources, changing volume or playing sounds.
 
-When you press **Start Streaming**, a simple window pops up where you can pick a saved preset, set your stream title, search for a game category, and toggle 18+ content. Once you go live, a **Live Monitor** button shows up under **Stop Streaming** in OBS Controls. Stopping the stream closes your TikTok Live room automatically, and if OBS crashes while live, TikLite closes the leftover room on the next launch.
+## Install
 
-Selecting **TikTok Live** also adds a **TikTok Live Chat** dock on the right side of OBS to read incoming comments, gifts, likes, and viewer counts in real time. It connects automatically when you start streaming and resets back to its default view when you stop.
+See [docs/INSTALL.md](docs/INSTALL.md). Usage and custom CSS are in [docs/USAGE.md](docs/USAGE.md), problems in [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## Requirements
 
-Windows 64-bit or Linux 64-bit (x86_64), OBS Studio 30, 31, 32, or 33, and an account with approved [TikTok LIVE PC access](https://tiktok.com/falcon/live_g/live_access_pc_apply/result/index.html?id=GL6399433079641606942&lang=en-US).
+64-bit OBS Studio and an account with approved [TikTok LIVE PC access](https://tiktok.com/falcon/live_g/live_access_pc_apply/result/index.html?id=GL6399433079641606942&lang=en-US).
 
-## Installation
+## Layout
 
-1. Close OBS Studio.
-2. Download and run [TikLite-1.1.1-OBS30-33-Setup.exe](https://github.com/sergioregar/TikLite/releases/download/v1.1.1/TikLite-1.1.1-OBS30-33-Setup.exe).
-3. Open OBS Studio, go to **Settings > Stream**, select **TikTok Live**, click **Connect Account**, and press **OK**.
-4. Press **Start Streaming** to enter your title and game category, then go live.
-
-For **OBS Studio Portable** on Windows, download [TikLite-1.1.1-OBS30-33-Portable.zip](https://github.com/sergioregar/TikLite/releases/download/v1.1.1/TikLite-1.1.1-OBS30-33-Portable.zip) and extract the `tiklite` folder into `<OBS Portable>\plugins\` on OBS 33, or `<OBS Portable>\config\obs-studio\plugins\` on OBS 30-32.
-
-On **Linux**, install [TikLite-1.1.1-ubuntu-amd64.deb](https://github.com/sergioregar/TikLite/releases/download/v1.1.1/TikLite-1.1.1-ubuntu-amd64.deb) on Ubuntu 24.04 or newer with `sudo apt install ./TikLite-1.1.1-ubuntu-amd64.deb`, or extract the `tiklite` folder from [TikLite-1.1.1-linux-x86_64.tar.gz](https://github.com/sergioregar/TikLite/releases/download/v1.1.1/TikLite-1.1.1-linux-x86_64.tar.gz) into `~/.config/obs-studio/plugins/` (or `~/.var/app/com.obsproject.Studio/config/obs-studio/plugins/` for Flatpak).
+- `common/core`: Rust core (event model, settings, music queue, rules, CSS check, local overlay server).
+- `common/plugin`: Qt/C++ UI and OBS integration shared by both platforms.
+- `common/web`: overlay page and editor, embedded into the binary.
+- `Linux/`, `Windows/`: TikTok engine, stream service and packaging per platform.
 
 ## License
 
-Licensed under GNU GPL v3.0. See [LICENSE](LICENSE) for details.
+GNU GPL v3.0. See [LICENSE](LICENSE).

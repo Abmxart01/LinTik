@@ -1,14 +1,15 @@
 [package]
 name = "tiklite_engine"
-version = "1.1.1"
+version = "2.0.0"
 edition = "2021"
-description = "Lightweight native Rust core for the TikLite OBS Studio 33 plugin"
+description = "Native Rust engine for the LinTik OBS Studio plugin"
 
 [lib]
 name = "tiklite_engine"
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]
+lintik_core = { path = "../common/core" }
 base64 = "0.22"
 flate2 = "1.0"
 open = "5.3"

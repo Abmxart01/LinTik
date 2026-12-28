@@ -1,0 +1,25 @@
+name: Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [lintik-2.0.0]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OBS Studio (import libraries are generated from its DLLs) and Inno Setup
+        run: choco install obs-studio innosetup -y --no-progress
+      - name: Core tests
+        run: cargo test --manifest-path common/core/Cargo.toml
+      - name: OBS 33 plugin
+        run: powershell -ExecutionPolicy Bypass -File Windows/build.ps1
+      - name: OBS 30-33 portable zip and installer
+        run: powershell -ExecutionPolicy Bypass -File Windows/build-obs30-33.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LinTik-windows
+          path: Official-Release/Windows/*
+          if-no-files-found: error

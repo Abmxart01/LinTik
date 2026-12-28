@@ -222,7 +222,7 @@ fn await_loopback_code(
 
                 if ok_flag {
                     if let Some(code) = auth_code {
-                        let html = "<!doctype html><html><body style=\"font-family:system-ui,sans-serif;background:#18191c;color:#f2f3f5;display:flex;align-items:center;justify-content:center;height:100vh;margin:0\"><div style=\"text-align:center\"><h2>TikLite Connected</h2><p>You can close this browser tab and return to OBS Studio.</p></div></body></html>";
+                        let html = "<!doctype html><html><body style=\"font-family:system-ui,sans-serif;background:#18191c;color:#f2f3f5;display:flex;align-items:center;justify-content:center;height:100vh;margin:0\"><div style=\"text-align:center\"><h2>LinTik Connected</h2><p>You can close this browser tab and return to OBS Studio.</p></div></body></html>";
                         send_http(&mut conn, "200 OK", Some("text/html; charset=utf-8"), html);
                         return Ok(code);
                     }
@@ -345,7 +345,7 @@ mod tests {
                 let n = s.read(&mut buf).unwrap();
                 let reply = String::from_utf8_lossy(&buf[..n]);
                 assert!(reply.contains("200 OK"));
-                assert!(reply.contains("TikLite Connected"));
+                assert!(reply.contains("LinTik Connected"));
             }
         });
 

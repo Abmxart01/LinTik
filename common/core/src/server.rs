@@ -1,0 +1,258 @@
+//! Loopback-only HTTP server for the OBS Browser Source overlay and its editor.
+//! Serves no credentials; writes require the per-install editor token.
+use crate::{css, state};
+use serde_json::{json, Value};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicUsize, Ordering};
+use std::sync::mpsc::{sync_channel, RecvTimeoutError, SyncSender};
+use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
+
+const MAX_CONNECTIONS: usize = 48;
+const MAX_BODY: usize = 2 * 1024 * 1024;
+const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline' 'self' https:; \
+img-src data: https: 'self'; font-src data: https:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'";
+
+static PORT: AtomicU16 = AtomicU16::new(0);
+static CONNECTIONS: AtomicUsize = AtomicUsize::new(0);
+static CLIENTS: Mutex<Vec<SyncSender<Arc<str>>>> = Mutex::new(Vec::new());
+static SERVER: Mutex<Option<(Arc<AtomicBool>, JoinHandle<()>)>> = Mutex::new(None);
+
+pub fn port() -> u16 {
+    PORT.load(Ordering::SeqCst)
+}
+
+/// Never blocks: a client that falls 256 messages behind is dropped and reconnects.
+pub fn publish(event: &str, data: &Value) {
+    let msg: Arc<str> = format!("event: {event}\ndata: {data}\n\n").into();
+    CLIENTS.lock().unwrap_or_else(|e| e.into_inner()).retain(|c| c.try_send(msg.clone()).is_ok());
+}
+
+/// Binds the preferred port, or one of the nine after it if taken.
+pub fn start(preferred: u16) -> Result<u16, String> {
+    stop();
+    let listener = (0..10u16)
+        .filter_map(|i| preferred.checked_add(i))
+        .find_map(|p| TcpListener::bind(("127.0.0.1", p)).ok())
+        .ok_or_else(|| format!("Cannot listen on 127.0.0.1 ports {preferred}-{}", preferred.saturating_add(9)))?;
+    let actual = listener.local_addr().map_err(|e| e.to_string())?.port();
+    let stopping = Arc::new(AtomicBool::new(false));
+    let flag = stopping.clone();
+    let handle = thread::Builder::new()
+        .name("lintik-http".into())
+        .spawn(move || {
+            for stream in listener.incoming() {
+                if flag.load(Ordering::SeqCst) {
+                    break;
+                }
+                let Ok(stream) = stream else { continue };
+                if CONNECTIONS.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
+                    CONNECTIONS.fetch_sub(1, Ordering::SeqCst);
+                    continue;
+                }
+                let flag = flag.clone();
+                let spawned = thread::Builder::new().name("lintik-client".into()).spawn(move || {
+                    let _ = handle(stream, &flag);
+                    CONNECTIONS.fetch_sub(1, Ordering::SeqCst);
+                });
+                if spawned.is_err() {
+                    CONNECTIONS.fetch_sub(1, Ordering::SeqCst);
+                }
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    PORT.store(actual, Ordering::SeqCst);
+    *SERVER.lock().unwrap_or_else(|e| e.into_inner()) = Some((stopping, handle));
+    Ok(actual)
+}
+
+/// Stops and joins every server thread: the plugin library must not be unloaded under them.
+pub fn stop() {
+    let server = SERVER.lock().unwrap_or_else(|e| e.into_inner()).take();
+    if let Some((flag, handle)) = server {
+        flag.store(true, Ordering::SeqCst);
+        let _ = TcpStream::connect(("127.0.0.1", port()));
+        let _ = handle.join();
+        CLIENTS.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        for _ in 0..400 {
+            if CONNECTIONS.load(Ordering::SeqCst) == 0 {
+                break;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        PORT.store(0, Ordering::SeqCst);
+    }
+}
+
+/// The player page frames YouTube, which also refuses to play without a referrer.
+const PLAYER_CSP: &str = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; \
+frame-src https://www.youtube.com; base-uri 'none'; form-action 'none'";
+
+fn respond(s: &mut TcpStream, status: &str, ctype: &str, body: &[u8]) -> std::io::Result<()> {
+    respond_as(s, status, ctype, body, "no-referrer", CSP)
+}
+
+fn respond_as(s: &mut TcpStream, status: &str, ctype: &str, body: &[u8], referrer: &str, csp: &str) -> std::io::Result<()> {
+    write!(s, "HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nCache-Control: no-store\r\n\
+X-Content-Type-Options: nosniff\r\nReferrer-Policy: {referrer}\r\nContent-Security-Policy: {csp}\r\nConnection: close\r\n\r\n", body.len())?;
+    s.write_all(body)
+}
+
+fn reply_json(s: &mut TcpStream, status: &str, v: Value) -> std::io::Result<()> {
+    respond(s, status, "application/json", v.to_string().as_bytes())
+}
+
+fn overlay_state() -> Value {
+    let s = state::lock();
+    json!({ "overlay": s.settings.overlay, "music": s.music.public_view(),
+        "stats": { "viewers": s.viewers, "likes": s.likes }, "session": s.session.view() })
+}
+
+fn handle(mut stream: TcpStream, stopping: &AtomicBool) -> std::io::Result<()> {
+    stream.set_read_timeout(Some(Duration::from_secs(3)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(3)))?;
+    let mut reader = BufReader::new(stream.try_clone()?).take(64 * 1024);
+    let mut line = String::new();
+    reader.read_line(&mut line)?;
+    let mut parts = line.split_whitespace();
+    let method = parts.next().unwrap_or("").to_string();
+    let target = parts.next().unwrap_or("").to_string();
+    let path = target.split(['?', '#']).next().unwrap_or("").to_string();
+    let (mut host, mut token, mut length) = (String::new(), String::new(), 0usize);
+    let mut from_player = false;
+    loop {
+        let mut h = String::new();
+        if reader.read_line(&mut h)? == 0 || h.trim().is_empty() {
+            break;
+        }
+        if let Some((k, v)) = h.split_once(':') {
+            match k.to_ascii_lowercase().as_str() {
+                "host" => host = v.trim().to_string(),
+                "x-lintik-token" => token = v.trim().to_string(),
+                "x-lintik-player" => from_player = true,
+                "content-length" => length = v.trim().parse().unwrap_or(usize::MAX),
+                _ => {}
+            }
+        }
+    }
+    // Rejects DNS-rebinding pages that point their own name at 127.0.0.1.
+    let p = port();
+    if host != format!("127.0.0.1:{p}") && host != format!("localhost:{p}") {
+        return respond(&mut stream, "403 Forbidden", "text/plain", b"forbidden host");
+    }
+
+    const HTML: &str = "text/html; charset=utf-8";
+    const JS: &str = "text/javascript; charset=utf-8";
+    match (method.as_str(), path.as_str()) {
+        ("GET", "/overlay") => respond(&mut stream, "200 OK", HTML, include_bytes!("../../web/overlay.html")),
+        ("GET", "/overlay.js") => respond(&mut stream, "200 OK", JS, include_bytes!("../../web/overlay.js")),
+        ("GET", "/editor") => respond(&mut stream, "200 OK", HTML, include_bytes!("../../web/editor.html")),
+        ("GET", "/editor.js") => respond(&mut stream, "200 OK", JS, include_bytes!("../../web/editor.js")),
+        ("GET", "/player") => respond_as(&mut stream, "200 OK", HTML, include_bytes!("../../web/player.html"),
+            "strict-origin-when-cross-origin", PLAYER_CSP),
+        ("GET", "/player.js") => respond(&mut stream, "200 OK", JS, include_bytes!("../../web/player.js")),
+        ("GET", "/api/player") => reply_json(&mut stream, "200 OK", crate::player::now_playing()),
+        // Another website cannot send this header without a preflight, which fails here.
+        ("POST", "/api/player/done") if from_player && length <= 256 => {
+            reader.set_limit(length as u64);
+            let mut body = Vec::with_capacity(length);
+            reader.read_to_end(&mut body)?;
+            let v: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+            if let Some(id) = v["id"].as_u64() {
+                crate::player::done(id, v["ok"] == true);
+            }
+            reply_json(&mut stream, "200 OK", json!({}))
+        }
+        ("GET", "/api/state") => reply_json(&mut stream, "200 OK", overlay_state()),
+        ("GET", "/events") => sse(stream, stopping),
+        ("POST", "/api/overlay" | "/api/validate" | "/api/test") => {
+            let expected = state::lock().settings.token.clone();
+            if expected.is_empty() || token != expected {
+                return reply_json(&mut stream, "401 Unauthorized", json!({ "error": "Open the editor from LinTik to get write access." }));
+            }
+            if length > MAX_BODY {
+                return reply_json(&mut stream, "413 Payload Too Large", json!({ "error": "Body too large" }));
+            }
+            reader.set_limit(length as u64);
+            let mut body = Vec::with_capacity(length);
+            reader.read_to_end(&mut body)?;
+            let Ok(v) = serde_json::from_slice::<Value>(&body) else {
+                return reply_json(&mut stream, "400 Bad Request", json!({ "error": "Invalid JSON" }));
+            };
+            match path.as_str() {
+                "/api/validate" => {
+                    let errors = css::validate(v.get("css").and_then(Value::as_str).unwrap_or(""));
+                    reply_json(&mut stream, "200 OK", json!({ "errors": errors }))
+                }
+                "/api/test" => {
+                    // Preview only: reaches overlays, never automation or the music queue.
+                    let mut ev = v;
+                    ev["test"] = json!(true);
+                    publish("live", &ev);
+                    reply_json(&mut stream, "200 OK", json!({}))
+                }
+                _ => {
+                    let result = state::lock().set_overlay(v);
+                    match result {
+                        Ok(()) => reply_json(&mut stream, "200 OK", json!({})),
+                        Err(e) => reply_json(&mut stream, "400 Bad Request", json!({ "error": e })),
+                    }
+                }
+            }
+        }
+        _ => respond(&mut stream, "404 Not Found", "text/plain", b"not found"),
+    }
+}
+
+fn sse(mut stream: TcpStream, stopping: &AtomicBool) -> std::io::Result<()> {
+    let (tx, rx) = sync_channel::<Arc<str>>(256);
+    CLIENTS.lock().unwrap_or_else(|e| e.into_inner()).push(tx);
+    write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: close\r\n\r\nretry: 1500\n\n")?;
+    let mut idle = 0u32;
+    while !stopping.load(Ordering::SeqCst) {
+        match rx.recv_timeout(Duration::from_millis(250)) {
+            Ok(msg) => stream.write_all(msg.as_bytes())?,
+            Err(RecvTimeoutError::Timeout) => {
+                idle += 1;
+                if idle >= 40 {
+                    idle = 0;
+                    stream.write_all(b": ping\n\n")?;
+                }
+            }
+            Err(RecvTimeoutError::Disconnected) => break,
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request(port: u16, raw: &str) -> String {
+        let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        s.write_all(raw.replace("{p}", &port.to_string()).as_bytes()).unwrap();
+        let mut out = String::new();
+        let _ = s.read_to_string(&mut out);
+        out
+    }
+
+    #[test]
+    fn enforces_host_and_token_and_shuts_down() {
+        state::lock().settings.token = "secret-token-000000".into();
+        let p = start(47890).unwrap();
+        assert!(request(p, "GET /overlay HTTP/1.1\r\nHost: 127.0.0.1:{p}\r\n\r\n").starts_with("HTTP/1.1 200"));
+        assert!(request(p, "GET /api/state HTTP/1.1\r\nHost: evil.example:{p}\r\n\r\n").starts_with("HTTP/1.1 403"));
+        let st = request(p, "GET /api/state HTTP/1.1\r\nHost: localhost:{p}\r\n\r\n");
+        assert!(!st.contains("secret-token") && !st.contains("credential"));
+        assert!(request(p, "POST /api/overlay HTTP/1.1\r\nHost: localhost:{p}\r\nContent-Length: 2\r\n\r\n{}").starts_with("HTTP/1.1 401"));
+        let body = "{\"css\":\"a{\"}";
+        let ok = request(p, &format!("POST /api/validate HTTP/1.1\r\nHost: localhost:{{p}}\r\nX-LinTik-Token: secret-token-000000\r\nContent-Length: {}\r\n\r\n{body}", body.len()));
+        assert!(ok.contains("never closed"), "{ok}");
+        stop();
+        assert_eq!(port(), 0);
+        assert!(TcpStream::connect(("127.0.0.1", p)).is_err());
+    }
+}

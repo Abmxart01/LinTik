@@ -3,7 +3,7 @@ $ErrorActionPreference = "Stop"
 $WinDir = $PSScriptRoot
 $RepoRoot = Split-Path -Parent $WinDir
 $BuildDir = Join-Path $WinDir "build"
-$DistDir = Join-Path $WinDir "dist\tiklite"
+$DistDir = Join-Path $WinDir "dist\lintik"
 
 Push-Location $WinDir
 try {
@@ -51,7 +51,7 @@ try {
     if (-not (Test-Path $CmakeExe)) { $CmakeExe = (Get-Command cmake).Source }
     if (-not (Test-Path $NinjaExe)) { $NinjaExe = (Get-Command ninja -ErrorAction SilentlyContinue).Source }
 
-    Write-Host "[2/3] Configuring and compiling OBS 33 plugin (tiklite.dll)..."
+    Write-Host "[2/3] Configuring and compiling OBS 33 plugin (lintik.dll)..."
     $PluginSrc = Join-Path $WinDir "plugin"
     $Cmd = "`"$VcVars`" && `"$CmakeExe`" -S `"$PluginSrc`" -B `"$BuildDir`" -G Ninja -DCMAKE_MAKE_PROGRAM=`"$NinjaExe`" -DCMAKE_BUILD_TYPE=Release && `"$CmakeExe`" --build `"$BuildDir`""
     & cmd.exe /c $Cmd
@@ -62,10 +62,10 @@ try {
     $BinOut = Join-Path $DistDir "bin\64bit"
     $LocaleOut = Join-Path $DistDir "data\locale"
     New-Item -ItemType Directory -Force -Path $BinOut, $LocaleOut | Out-Null
-    Copy-Item -Force (Join-Path $BuildDir "tiklite.dll") (Join-Path $BinOut "tiklite.dll")
+    Copy-Item -Force (Join-Path $BuildDir "lintik.dll") (Join-Path $BinOut "lintik.dll")
     Copy-Item -Force (Join-Path $WinDir "data\locale\en-US.ini") (Join-Path $LocaleOut "en-US.ini")
 
-    Write-Host "Build succeeded: $(Join-Path $BinOut 'tiklite.dll')"
+    Write-Host "Build succeeded: $(Join-Path $BinOut 'lintik.dll')"
 } finally {
     Pop-Location
 }
