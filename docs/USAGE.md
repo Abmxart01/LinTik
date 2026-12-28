@@ -64,6 +64,10 @@ The overlay and dock show what Aeri is playing as now playing, with the viewer's
 
 Add the **greeting** widget in the overlay editor. It shows "Halo, {name}!" with the viewer's TikTok name a few seconds after they join; text, delay and duration are widget settings. TikTok does not report every join.
 
+## Chat dock and top likes
+
+Open **Docks > LinTik Live Chat**, enter your TikTok username and press **Connect** while you are live. This works however you go live, and no browser is needed. The dock shows the three viewers who liked the most since connecting. For an overlay, add a **leaderboard** widget and set **Rank by** to `likes`. TikTok batches likes and does not report every one, so counts are approximate.
+
 ## Audio
 
 **Clear voice:** choose your microphone and press **Make my voice clear**. LinTik adds OBS filters for noise removal, noise gate, voice EQ, compressor and limiter. **Remove** takes them away again. Pressing the button again resets them. The filters cannot repair distortion made before OBS: if your voice already crackles, lower the microphone level in your system settings. If quiet words get cut off, lower the thresholds of **LinTik Noise Gate** in the source's filters.

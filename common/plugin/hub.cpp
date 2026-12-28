@@ -222,9 +222,17 @@ void Hub::poll()
         likes_ = likes;
         emit statsChanged();
     }
-    for (const auto &v : snap.value(QStringLiteral("events")).toArray())
-        append(v.toObject());
+    bool liked = false;
+    for (const auto &v : snap.value(QStringLiteral("events")).toArray()) {
+        // Likes only feed the top list; as chat lines they would bury the comments.
+        if (v.toObject().value(QStringLiteral("kind")).toString() == QStringLiteral("like"))
+            liked = true;
+        else
+            append(v.toObject());
+    }
     handleResult(call("ingest", {{QStringLiteral("snapshot"), snap}}).toObject());
+    if (liked)
+        emit statsChanged();
 
     const QString status = snap.value(QStringLiteral("status")).toString();
     const QString error = snap.value(QStringLiteral("last_error")).toString();

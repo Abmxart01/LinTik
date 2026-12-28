@@ -139,7 +139,7 @@ impl State {
             }
             actions.extend(self.rules.on_totals(&self.settings.rules, snap.total_likes, snap.viewer_count, at));
         }
-        if snap.events.iter().any(|e| !e.test && matches!(e.kind.as_str(), "gift" | "follow" | "donation")) {
+        if snap.events.iter().any(|e| !e.test && matches!(e.kind.as_str(), "gift" | "follow" | "donation" | "like")) {
             self.publish_session();
         }
         if queue_before != self.music.queue.len() {
@@ -290,6 +290,7 @@ pub fn dispatch(c: Value) -> Result<Value, String> {
             json!({ "player": format!("{base}/player"), "overlay": format!("{base}/overlay"), "editor": format!("{base}/editor#{}", s.settings.token), "running": server::port() != 0 })
         }
         "validate_css" => json!(css::validate(arg_str(&c, "css"))),
+        "top_likes" => json!(s.session.top_likes()),
         "music_view" => s.music.view(),
         "poll" => json!({ "music_state": s.music.view_key(), "notices": crate::player::take_notices(), "inbox": donate::take_inbox(), "donation_status": crate::listen::status() }),
         "player_control" => {

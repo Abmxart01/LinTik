@@ -24,10 +24,8 @@ void ChatDockController::syncForService(bool isTikLiteActive, bool reveal)
 {
     if (shutdownStarted_)
         return;
-    if (!isTikLiteActive) {
-        removeDock();
-        return;
-    }
+    // The dock is offered for any streaming service; reading chat does not need one.
+    Q_UNUSED(isTikLiteActive);
     if (!dockRegistered_) {
         auto *view = new lintik::ChatView();
         if (!obs_frontend_add_dock_by_id(kChatDockId, kChatDockTitle, view)) {

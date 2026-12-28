@@ -191,6 +191,13 @@ pub fn poll_chat() -> ChatPollSnapshot {
 
 fn push_event(shared: &Arc<Mutex<ChatSharedState>>, ev: ChatEvent) {
     let mut st = shared.lock().unwrap_or_else(|e| e.into_inner());
+    // Likes arrive in floods; merge them so they cannot push comments out.
+    if ev.kind == "like" {
+        if let Some(seen) = st.events.iter_mut().find(|e| e.kind == "like" && e.handle == ev.handle && e.user == ev.user) {
+            seen.count = seen.count.saturating_add(ev.count);
+            return;
+        }
+    }
     if st.events.len() >= MAX_BUFFERED_EVENTS {
         st.events.pop_front();
     }
@@ -1084,14 +1091,36 @@ fn dispatch_webcast_message(
             }
         }
         "WebcastLikeMessage" => {
+            let mut user = DecodedUser::default();
+            let mut count: i64 = 0;
             let mut r = ProtoReader::new(payload);
             while let Some((num, field)) = r.next_field() {
-                if let (3, WireField::Varint(v)) = (num, field) {
-                    let mut st = shared.lock().unwrap_or_else(|e| e.into_inner());
-                    if (v as i64) > st.total_likes {
-                        st.total_likes = v as i64;
+                match (num, field) {
+                    (2, WireField::Varint(v)) => count = v as i64,
+                    (3, WireField::Varint(v)) => {
+                        let mut st = shared.lock().unwrap_or_else(|e| e.into_inner());
+                        if (v as i64) > st.total_likes {
+                            st.total_likes = v as i64;
+                        }
                     }
+                    (5, WireField::Bytes(b)) => user = decode_user(b),
+                    _ => {}
                 }
+            }
+            // Who liked, for the top likes list.
+            if count > 0 && (!user.unique_id.is_empty() || !user.nickname.is_empty()) {
+                push_event(
+                    shared,
+                    ChatEvent {
+                        kind: "like".to_string(),
+                        user: user.display_name(),
+                        handle: user.unique_id,
+                        avatar: user.avatar,
+                        text: "liked".to_string(),
+                        count: count.min(10_000),
+                        value: 0,
+                    },
+                );
             }
         }
         "WebcastMemberMessage" => {

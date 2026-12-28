@@ -44,7 +44,7 @@ const THEMES = {
 };
 
 let config, profile, music = { queue: [], now: null }, stats = { viewers: 0, likes: 0 };
-let session = { rupiah: 0, coins: 0, follows: 0, top_rupiah: [], top_coins: [] };
+let session = { rupiah: 0, coins: 0, follows: 0, top_rupiah: [], top_coins: [], top_likes: [] };
 const widgets = new Map();
 
 function el(tag, cls, text) {
@@ -119,10 +119,10 @@ function render(item) {
     body.replaceChildren(box);
   } else if (type === 'leaderboard') {
     const kind = opt(w, 'kind', 'donation');
-    const list = (kind === 'coins' ? session.top_coins : session.top_rupiah).slice(0, Number(opt(w, 'max_items', 5)) || 5);
+    const list = (kind === 'likes' ? session.top_likes : kind === 'coins' ? session.top_coins : session.top_rupiah).slice(0, Number(opt(w, 'max_items', 5)) || 5);
     const box = el('div', 'leaderboard'), ol = el('ol');
     for (const s of list) ol.append(el('li', '', `${s.name} ${amount(kind, s.amount)}`));
-    box.append(el('div', 'muted', opt(w, 'label', kind === 'coins' ? 'Top gifters' : 'Top donators')), ol);
+    box.append(el('div', 'muted', opt(w, 'label', kind === 'likes' ? 'Top likes' : kind === 'coins' ? 'Top gifters' : 'Top donators')), ol);
     if (!list.length) box.append(el('div', 'muted', 'No one yet'));
     body.replaceChildren(box);
   } else if (type === 'queue') {

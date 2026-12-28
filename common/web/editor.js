@@ -13,7 +13,7 @@ const SETTINGS = {
   queue: [['max_items', 'Max items', 5]], player: [], nowplaying: [],
   donation: [['duration_sec', 'Duration (s)', 7], ['min_amount', 'Minimum amount (Rp)', 0], ['show_message', 'Show message (true/false)', 'true']],
   goal: [['kind', 'Count (donation/coins/follows/likes)', 'donation'], ['target', 'Target', 100000], ['label', 'Label', 'Target']],
-  leaderboard: [['kind', 'Rank by (donation/coins)', 'donation'], ['max_items', 'Max items', 5], ['label', 'Label', '']]
+  leaderboard: [['kind', 'Rank by (donation/coins/likes)', 'donation'], ['max_items', 'Max items', 5], ['label', 'Label', '']]
 };
 let cfg, name, selected, dirty = false, scale = 1;
 

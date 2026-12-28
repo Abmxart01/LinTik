@@ -49,12 +49,22 @@ pub struct Session {
     pub coins: i64,
     pub follows: i64,
     supporters: HashMap<String, Supporter>,
+    likers: HashMap<String, (String, i64)>,
 }
 
 impl Session {
     pub fn record(&mut self, ev: &Event) {
         match ev.kind.as_str() {
             "follow" => self.follows += 1,
+            "like" => {
+                let key = if ev.handle.is_empty() { &ev.user } else { &ev.handle }.to_lowercase();
+                if self.likers.len() >= 5000 && !self.likers.contains_key(&key) {
+                    return;
+                }
+                let liker = self.likers.entry(key).or_default();
+                liker.0 = ev.user.clone();
+                liker.1 = liker.1.saturating_add((ev.count as i64).max(0));
+            }
             "donation" | "gift" => {
                 let value = ev.value.max(0);
                 let full = self.supporters.len() >= 2000;
@@ -76,6 +86,12 @@ impl Session {
         }
     }
 
+    pub fn top_likes(&self) -> Vec<Value> {
+        let mut list: Vec<&(String, i64)> = self.likers.values().collect();
+        list.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        list.into_iter().take(20).map(|(name, likes)| json!({ "name": name, "amount": likes })).collect()
+    }
+
     pub fn view(&self) -> Value {
         let top = |key: fn(&Supporter) -> i64| {
             let mut list: Vec<&Supporter> = self.supporters.values().filter(|s| key(s) > 0).collect();
@@ -83,7 +99,7 @@ impl Session {
             list.into_iter().take(20).map(|s| json!({ "name": s.name, "amount": key(s) })).collect::<Vec<_>>()
         };
         json!({ "rupiah": self.rupiah, "coins": self.coins, "follows": self.follows,
-            "top_rupiah": top(|s| s.rupiah), "top_coins": top(|s| s.coins) })
+            "top_rupiah": top(|s| s.rupiah), "top_coins": top(|s| s.coins), "top_likes": self.top_likes() })
     }
 }
 
@@ -232,6 +248,17 @@ pub fn stop() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn counts_likes_per_viewer() {
+        let mut s = Session::default();
+        for (user, handle, count) in [("Ani", "ani", 5), ("Budi", "budi", 8), ("Ani", "ani", 6)] {
+            s.record(&Event { kind: "like".into(), user: user.into(), handle: handle.into(), count, ..Default::default() });
+        }
+        let top = s.view()["top_likes"].clone();
+        assert_eq!((top[0]["name"].as_str(), top[0]["amount"].as_i64()), (Some("Ani"), Some(11)));
+        assert_eq!(top[1]["amount"], 8);
+    }
 
     #[test]
     fn parses_providers_without_the_email() {
