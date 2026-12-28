@@ -39,7 +39,7 @@ Choose a folder of audio files (mp3, ogg, opus, flac, wav, m4a, aac) on the **Mu
 [Aeri](https://aerimusic.app/) is an **unofficial** YouTube Music app. Using it may breach YouTube's terms, and playing copyrighted songs on LIVE can get the stream muted or penalised.
 
 1. In Aeri, open **Settings > Connections** and turn on **Stream Deck** (its local remote control).
-2. In LinTik, open **Music Request**, tick **Play requests in Aeri** and save.
+2. In LinTik, open **Music Request**, tick **Play requests in Aeri** and save. This is already ticked when no music folder is set.
 3. Open **Audio** and press **Separate mic, computer and music** to add the Aeri capture source (Windows).
 
 No API key is needed. LinTik looks songs up through the search endpoint of the YouTube Music web page. That endpoint is not a public API, so YouTube can change or block it without notice.

@@ -91,6 +91,10 @@ pub fn load_file(path: &Path) -> Settings {
     if s.donation.secret.len() < 16 {
         s.donation.secret = random_token();
     }
+    // Without a music folder every request would answer "song not found".
+    if s.music.source == "library" && s.music.library_dir.trim().is_empty() {
+        s.music.source = "aeri".into();
+    }
     if s.port == 0 {
         s.port = 4747;
     }
@@ -391,5 +395,21 @@ mod tests {
         assert_eq!(out["actions"].as_array().unwrap().len(), 1);
         assert_eq!(s.music.queue.len(), 1);
         assert!(s.set_overlay(json!({ "active_profile": "nope", "profiles": {} })).is_err());
+    }
+}
+
+#[cfg(test)]
+mod load_tests {
+    use super::*;
+
+    #[test]
+    fn requests_go_to_aeri_unless_a_music_folder_is_set() {
+        let dir = std::env::temp_dir().join(format!("lintik-load-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("lintik.json");
+        assert_eq!(load_file(&path).music.source, "aeri");
+        std::fs::write(&path, r#"{"music":{"library_dir":"/music"}}"#).unwrap();
+        assert_eq!(load_file(&path).music.source, "library");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

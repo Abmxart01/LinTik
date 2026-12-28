@@ -185,7 +185,7 @@ impl Music {
         let track = if cfg.source == "aeri" {
             Track { title: query.to_string(), uri: format!("{}{}", crate::aeri::PREFIX, query.to_lowercase()) }
         } else {
-            search(&self.library, query, 1).first().map(|t| (*t).clone()).ok_or("song not found")?
+            search(&self.library, query, 1).first().map(|t| (*t).clone()).ok_or("song not found in the local folder")?
         };
         if self.queue.iter().any(|r| r.track.uri == track.uri) || self.now.as_ref().is_some_and(|r| r.track.uri == track.uri) {
             return Err("that song is already queued".into());
