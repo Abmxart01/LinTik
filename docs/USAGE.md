@@ -25,6 +25,8 @@ Custom CSS may load images, fonts and stylesheets over HTTPS. The overlay page c
 
 The HUD is a separate desktop window and is never part of the overlay. Show, hide and click-through have hotkeys under OBS Settings > Hotkeys (search "LinTik").
 
+**Who joined** lists viewers as they enter so you can greet them (Live Chat has its own **joins** option). TikTok does not report every join, especially in busy rooms.
+
 - **Windows:** the HUD asks the system to exclude it from screen capture (Windows 10 2004 or newer). Verify with a test recording before going live; this has not been tested.
 - **Linux:** there is no capture-exclusion API. A display capture **will** show the HUD. Capture a window or game instead, or keep the HUD on a monitor you do not capture.
 

@@ -151,7 +151,7 @@ void Hud::append(const QJsonObject &e)
 {
     const QJsonObject c = config();
     const QString kind = e.value(QStringLiteral("kind")).toString();
-    if (kind == QStringLiteral("join") || (kind == QStringLiteral("chat") && !c.value(QStringLiteral("show_chat")).toBool(true)) ||
+    if ((kind == QStringLiteral("join") && !c.value(QStringLiteral("show_joins")).toBool(true)) || (kind == QStringLiteral("chat") && !c.value(QStringLiteral("show_chat")).toBool(true)) ||
         (kind == QStringLiteral("gift") && !c.value(QStringLiteral("show_gifts")).toBool(true)) ||
         (kind == QStringLiteral("follow") && !c.value(QStringLiteral("show_follows")).toBool(true)))
         return;

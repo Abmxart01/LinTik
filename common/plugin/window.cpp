@@ -850,6 +850,9 @@ QWidget *MainWindow::hudPage()
     toggle(QStringLiteral("Comments"), "show_chat", true);
     toggle(QStringLiteral("Gifts"), "show_gifts", true);
     toggle(QStringLiteral("Follows"), "show_follows", true);
+    toggle(QStringLiteral("Who joined (greet new viewers)"), "show_joins", true);
+    l->addLayout(row({button(QStringLiteral("Test join"), this,
+                             []() { Hub::shared().testEvent(QStringLiteral("join"), QStringLiteral("joined the live")); })}));
 
     auto *form = new QFormLayout();
     auto *family = new QFontComboBox();

@@ -43,7 +43,7 @@ QString ChatView::lineHtml(const QJsonObject &e, bool highlighted, bool timestam
     else if (kind == QStringLiteral("share"))
         body = QStringLiteral("<span style='color:#93c5fd'>%1 shared the live</span>").arg(user);
     else if (kind == QStringLiteral("join"))
-        body = QStringLiteral("<span style='color:#8a909c'>%1 joined</span>").arg(user);
+        body = QStringLiteral("<span style='color:#a5b4fc'><b>%1</b> joined</span>").arg(user);
     else
         body = QStringLiteral("<i style='color:#8a909c'>%1</i>").arg(text);
 
