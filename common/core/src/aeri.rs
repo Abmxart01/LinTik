@@ -1,7 +1,6 @@
 //! Song requests through Aeri (https://aerimusic.app, unofficial YouTube Music
 //! client) using its local remote-control WebSocket. Aeri has no search command,
-//! so songs are looked up with the official YouTube Data API and the streamer's
-//! own API key.
+//! so songs are looked up first, without an API key.
 use std::collections::VecDeque;
 use std::io::ErrorKind;
 use std::net::{SocketAddr, TcpStream};
@@ -77,37 +76,62 @@ pub fn control(action: &str) {
     }
 }
 
-type Search = fn(&str, &str) -> Result<Option<(String, String)>, String>;
+type Search = fn(&str) -> Result<Option<(String, String)>, String>;
 
-/// First embeddable music video for a query: (video id, title).
-fn youtube_search(key: &str, query: &str) -> Result<Option<(String, String)>, String> {
-    if key.is_empty() {
-        return Err("add your YouTube API key on the Music Request page".into());
-    }
+/// YouTube Music's "Songs" filter, as sent by its own web page.
+const SONGS_ONLY: &str = "EgWKAQIIAWoMEA4QChADEAQQCRAF";
+
+/// First song for a query: (video id, title). Uses the search endpoint of the
+/// YouTube Music web page, which needs no API key or sign-in. It is not a
+/// public API, so YouTube can change it without notice.
+fn youtube_search(query: &str) -> Result<Option<(String, String)>, String> {
     let client = reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(8))
         .build()
         .map_err(|_| "cannot start the search client".to_string())?;
-    // The key travels in a header so that it cannot end up in a logged URL.
-    let response = client
-        .get("https://www.googleapis.com/youtube/v3/search")
-        .header("X-goog-api-key", key)
-        .query(&[("part", "snippet"), ("type", "video"), ("videoCategoryId", "10"), ("maxResults", "1"), ("q", query)])
-        .send()
-        .map_err(|_| "YouTube search failed (no connection)".to_string())?;
-    let status = response.status().as_u16();
-    if status != 200 {
-        return Err(format!("YouTube search failed (HTTP {status}). Check the API key and its daily quota"));
+    let ask = |songs_only: bool| -> Result<Option<(String, String)>, String> {
+        let mut body = json!({ "context": { "client": { "clientName": "WEB_REMIX", "clientVersion": "1.20261201.01.00", "hl": "id" } }, "query": query });
+        if songs_only {
+            body["params"] = json!(SONGS_ONLY);
+        }
+        let response = client
+            .post("https://music.youtube.com/youtubei/v1/search?prettyPrint=false")
+            .header("Origin", "https://music.youtube.com")
+            .json(&body)
+            .send()
+            .map_err(|_| "song search failed (no connection)".to_string())?;
+        let status = response.status().as_u16();
+        if status != 200 {
+            return Err(format!("song search failed (HTTP {status})"));
+        }
+        let v: Value = response.json().map_err(|_| "YouTube Music sent an unreadable answer".to_string())?;
+        Ok(first_video(&v))
+    };
+    match ask(true)? {
+        Some(found) => Ok(Some(found)),
+        None => ask(false),
     }
-    let v: Value = response.json().map_err(|_| "YouTube sent an unreadable answer".to_string())?;
-    Ok(first_result(&v))
 }
 
-fn first_result(v: &Value) -> Option<(String, String)> {
-    let id = v.pointer("/items/0/id/videoId")?.as_str()?.to_string();
-    let title = v.pointer("/items/0/snippet/title").and_then(Value::as_str).unwrap_or("");
-    let title = title.replace("&#39;", "'").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
-    Some((id, title))
+/// First playable result (video id, title) in a YouTube Music search answer.
+fn first_video(v: &Value) -> Option<(String, String)> {
+    let text = |p: &str, v: &Value| v.pointer(p).and_then(Value::as_str).map(String::from);
+    if let Some(card) = v.get("musicCardShelfRenderer") {
+        if let Some(id) = text("/title/runs/0/navigationEndpoint/watchEndpoint/videoId", card) {
+            return Some((id, text("/title/runs/0/text", card).unwrap_or_default()));
+        }
+    }
+    if let Some(item) = v.get("musicResponsiveListItemRenderer") {
+        if let Some(id) = text("/playlistItemData/videoId", item) {
+            let title = text("/flexColumns/0/musicResponsiveListItemFlexColumnRenderer/text/runs/0/text", item);
+            return Some((id, title.unwrap_or_default()));
+        }
+    }
+    match v {
+        Value::Array(a) => a.iter().find_map(first_video),
+        Value::Object(o) => o.values().find_map(first_video),
+        _ => None,
+    }
 }
 
 /// A request that was sent to Aeri and has not started playing yet.
@@ -194,11 +218,11 @@ impl Player {
         if self.retry_at.is_some_and(|t| Instant::now() < t) {
             return;
         }
-        let (enabled, key, interrupt, next) = {
+        let (enabled, interrupt, next) = {
             let s = state::lock();
             let m = &s.settings.music;
             let next = s.music.queue.iter().find(|r| r.approved && r.track.uri.starts_with(PREFIX));
-            (m.source == "aeri", m.youtube_api_key.clone(), m.interrupt, next.map(|r| (r.id, r.user.clone(), r.track.title.clone())))
+            (m.source == "aeri", m.interrupt, next.map(|r| (r.id, r.user.clone(), r.track.title.clone())))
         };
         if !enabled {
             self.socket = None;
@@ -238,7 +262,7 @@ impl Player {
         }
 
         let Some((id, user, query)) = next else { return };
-        let found = match (self.search)(&key, &query) {
+        let found = match (self.search)(&query) {
             Ok(found) => found,
             Err(e) => {
                 notify(format!("Music: {e}"));
@@ -317,7 +341,7 @@ mod tests {
             s.music.handle_chat(&cfg, "B", "bb", "!play red moon", 100);
             assert!(s.music.advance(&cfg).is_none(), "the local player must not take Aeri requests");
         }
-        let mut player = Player::new(port, |_, q| Ok(Some((q.replace(' ', "-"), q.to_string()))));
+        let mut player = Player::new(port, |q| Ok(Some((q.replace(' ', "-"), q.to_string()))));
         for _ in 0..40 {
             player.tick();
             std::thread::sleep(Duration::from_millis(30));
@@ -330,9 +354,11 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_youtube_answer() {
-        let v = json!({ "items": [{ "id": { "videoId": "abc" }, "snippet": { "title": "Rock &amp; Roll" } }] });
-        assert_eq!(first_result(&v), Some(("abc".into(), "Rock & Roll".into())));
-        assert_eq!(first_result(&json!({ "items": [] })), None);
+    fn reads_the_search_answer() {
+        let v = json!({ "contents": [{ "musicShelfRenderer": { "contents": [{ "musicResponsiveListItemRenderer": {
+            "playlistItemData": { "videoId": "abc" },
+            "flexColumns": [{ "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Lagu" }] } } }] } }] } }] });
+        assert_eq!(first_video(&v), Some(("abc".into(), "Lagu".into())));
+        assert_eq!(first_video(&json!({ "contents": [] })), None);
     }
 }

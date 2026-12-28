@@ -1,4 +1,5 @@
 #include "window.hpp"
+#include "audio.hpp"
 #include "chat-view.hpp"
 #include "hub.hpp"
 #include "hud.hpp"
@@ -70,6 +71,7 @@ QIcon navIcon(int kind)
     case 4: p.drawRect(4, 4, 18, 18); p.drawRect(12, 12, 16, 16); break;
     case 5: p.drawRect(3, 6, 26, 17); p.drawLine(11, 27, 21, 27); p.drawLine(7, 11, 16, 11); break;
     case 6: p.drawPolyline(QPolygon({{18, 3}, {8, 18}, {16, 18}, {14, 29}, {24, 13}, {16, 13}, {18, 3}})); break;
+    case 8: p.drawRoundedRect(12, 3, 8, 16, 4, 4); p.drawArc(7, 9, 18, 15, 180 * 16, 180 * 16); p.drawLine(16, 24, 16, 29); p.drawLine(11, 29, 21, 29); break;
     default: p.drawEllipse(11, 11, 10, 10);
         for (int i = 0; i < 8; ++i) { p.save(); p.translate(16, 16); p.rotate(i * 45); p.drawLine(0, -9, 0, -13); p.restore(); }
     }
@@ -230,6 +232,7 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent, Qt::Window)
     addPage(QStringLiteral("Live Chat"), new ChatView());
     addPage(QStringLiteral("Music Request"), musicPage());
     addPage(QStringLiteral("Alerts"), alertsPage());
+    addPage(QStringLiteral("Audio"), audioPage());
     addPage(QStringLiteral("Overlays"), overlaysPage());
     addPage(QStringLiteral("Streamer HUD"), hudPage());
     addPage(QStringLiteral("Automation"), automationPage());
@@ -240,7 +243,8 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent, Qt::Window)
 
 void MainWindow::addPage(const QString &name, QWidget *page)
 {
-    nav_->addItem(new QListWidgetItem(navIcon(pages_->count()), name));
+    const int n = pages_->count();
+    nav_->addItem(new QListWidgetItem(navIcon(n == 4 ? 8 : n > 4 ? n - 1 : n), name));
     pages_->addWidget(page);
 }
 
@@ -378,8 +382,6 @@ QWidget *MainWindow::musicPage()
     auto *monitor = check(QStringLiteral("Monitor in my headphones"), m.value(QStringLiteral("monitor")).toBool());
     auto *aeri = check(QStringLiteral("Play requests in Aeri (YouTube Music) instead of the local folder"),
                        m.value(QStringLiteral("source")).toString() == QStringLiteral("aeri"));
-    auto *apiKey = new QLineEdit(m.value(QStringLiteral("youtube_api_key")).toString());
-    apiKey->setEchoMode(QLineEdit::Password);
     auto *interrupt = check(QStringLiteral("Start requests at once (never cuts another viewer's request)"),
                             m.value(QStringLiteral("interrupt")).toBool(true));
     auto *command = new QLineEdit(m.value(QStringLiteral("request_command")).toString());
@@ -403,7 +405,6 @@ QWidget *MainWindow::musicPage()
         QJsonObject cfg = settings().value(QStringLiteral("music")).toObject();
         cfg[QStringLiteral("enabled")] = enabled->isChecked();
         cfg[QStringLiteral("source")] = aeri->isChecked() ? QStringLiteral("aeri") : QStringLiteral("library");
-        cfg[QStringLiteral("youtube_api_key")] = apiKey->text().trimmed();
         cfg[QStringLiteral("interrupt")] = interrupt->isChecked();
         cfg[QStringLiteral("require_approval")] = approval->isChecked();
         cfg[QStringLiteral("monitor")] = monitor->isChecked();
@@ -508,9 +509,8 @@ QWidget *MainWindow::musicPage()
     l->addWidget(monitor);
     l->addWidget(aeri);
     l->addWidget(interrupt);
-    l->addWidget(label(QStringLiteral("Unofficial app, use at your own risk. Turn on Aeri's remote control and add a YouTube Data API key."), "hint"));
+    l->addWidget(label(QStringLiteral("Unofficial app, use at your own risk. In Aeri turn on Settings > Connections > Stream Deck. No API key is needed."), "hint"));
     auto *form = new QFormLayout();
-    form->addRow(QStringLiteral("YouTube API key"), apiKey);
     form->addRow(QStringLiteral("Request command"), command);
     form->addRow(QStringLiteral("Cancel command"), cancel);
     form->addRow(QStringLiteral("Cooldown (seconds)"), cooldown);
@@ -659,6 +659,40 @@ QWidget *MainWindow::alertsPage()
     }
     l->addWidget(label(QStringLiteral("Saweria and Trakteer"), "section"));
     const QJsonObject d = settings().value(QStringLiteral("donation")).toObject();
+    l->addWidget(label(QStringLiteral("Paste, then press Connect. Saweria: your overlay URL (the one with streamKey=). "
+                                      "Trakteer: the Channel ID from trakteer.id/manage/webhook/websocket. Keep both private."), "hint"));
+    auto secretField = [](const QString &value, const QString &placeholder) {
+        auto *e = new QLineEdit(value);
+        e->setEchoMode(QLineEdit::PasswordEchoOnEdit);
+        e->setPlaceholderText(placeholder);
+        return e;
+    };
+    auto *saweria = secretField(d.value(QStringLiteral("saweria")).toString(), QStringLiteral("https://saweria.co/widgets/alert?streamKey=..."));
+    auto *trakteer = secretField(d.value(QStringLiteral("trakteer")).toString(), QStringLiteral("Channel ID"));
+    auto *direct = new QFormLayout();
+    direct->addRow(QStringLiteral("Saweria"), saweria);
+    direct->addRow(QStringLiteral("Trakteer"), trakteer);
+    l->addLayout(direct);
+    auto *connection = label(QString(), "hint");
+    l->addLayout(row({button(QStringLiteral("Connect"), this, [saweria, trakteer, connection]() {
+                          connection->clear();
+                          QString error;
+                          call("connect_donations", {{QStringLiteral("saweria"), saweria->text()}, {QStringLiteral("trakteer"), trakteer->text()}}, &error);
+                          if (!error.isEmpty())
+                              connection->setText(error);
+                      }),
+                      button(QStringLiteral("Reset goal and leaderboard"), this, []() { call("reset_totals"); })}));
+    l->addWidget(connection);
+    connect(&Hub::shared(), &Hub::donationStatus, connection, [connection](const QString &text) { connection->setText(text); });
+
+    auto *advanced = check(QStringLiteral("Advanced: webhook through a tunnel (only if Connect does not work)"), d.value(QStringLiteral("enabled")).toBool());
+    l->addWidget(advanced);
+    auto *webhook = new QWidget();
+    auto *w = new QVBoxLayout(webhook);
+    w->setContentsMargins(0, 0, 0, 0);
+    l->addWidget(webhook);
+    webhook->setVisible(advanced->isChecked());
+    connect(advanced, &QCheckBox::toggled, webhook, &QWidget::setVisible);
     auto *enabled = check(QStringLiteral("Receive donation webhooks"), d.value(QStringLiteral("enabled")).toBool());
     auto *port = spin(1024, 65535, d.value(QStringLiteral("port")).toInt(4748));
     auto *publicUrl = new QLineEdit();
@@ -667,8 +701,8 @@ QWidget *MainWindow::alertsPage()
     form->addRow(QString(), enabled);
     form->addRow(QStringLiteral("Local port"), port);
     form->addRow(QStringLiteral("Public tunnel address"), publicUrl);
-    l->addLayout(form);
-    l->addWidget(label(QStringLiteral("Run: cloudflared tunnel --url http://127.0.0.1:<port>. Paste the address above, then copy each webhook "
+    w->addLayout(form);
+    w->addWidget(label(QStringLiteral("Run: cloudflared tunnel --url http://127.0.0.1:<port>. Paste the address above, then copy each webhook "
                                       "URL into Saweria or Trakteer. Keep these URLs private: anyone who has one can send fake donations."), "hint"));
     auto *status = label(QString(), "hint");
     auto saveDonation = [enabled, port, status](bool newSecret) {
@@ -688,12 +722,61 @@ QWidget *MainWindow::alertsPage()
                                                                                   secret, QString::fromLatin1(provider)));
         status->setText(QStringLiteral("Copied"));
     };
-    l->addLayout(row({button(QStringLiteral("Save"), this, [saveDonation]() { saveDonation(false); }),
+    w->addLayout(row({button(QStringLiteral("Save"), this, [saveDonation]() { saveDonation(false); }),
                       button(QStringLiteral("Copy Saweria URL"), this, [copyUrl]() { copyUrl("saweria"); }),
                       button(QStringLiteral("Copy Trakteer URL"), this, [copyUrl]() { copyUrl("trakteer"); }),
                       button(QStringLiteral("New secret"), this, [saveDonation]() { saveDonation(true); }),
-                      button(QStringLiteral("Reset goal and leaderboard"), this, []() { call("reset_totals"); }),
                       status}));
+    l->addStretch();
+    return area;
+}
+
+// ---------- Audio ----------
+
+QWidget *MainWindow::audioPage()
+{
+    QScrollArea *area = nullptr;
+    QVBoxLayout *l = page(area, QStringLiteral("Audio"));
+
+    l->addWidget(label(QStringLiteral("Clear voice"), "section"));
+    l->addWidget(label(QStringLiteral("Adds noise removal, a noise gate, voice EQ, a compressor and a limiter. Distortion made before OBS "
+                                      "cannot be repaired: if your voice already crackles, lower the microphone level in your system settings."), "hint"));
+    auto *mic = new QComboBox();
+    mic->setMinimumWidth(240);
+    auto *result = label(QString(), "hint");
+    auto refresh = [mic]() {
+        const QString current = mic->currentText();
+        mic->clear();
+        mic->addItems(audio::microphones());
+        if (mic->findText(current) >= 0)
+            mic->setCurrentText(current);
+    };
+    l->addLayout(row({mic, button(QStringLiteral("Refresh"), this, refresh)}));
+    l->addLayout(row({button(QStringLiteral("Make my voice clear"), this, [mic, result, refresh]() {
+                          if (mic->count() == 0)
+                              refresh();
+                          result->setText(audio::enhanceVoice(mic->currentText()));
+                      }),
+                      button(QStringLiteral("Remove"), this, [mic, result]() { result->setText(audio::removeEnhancement(mic->currentText())); })}));
+    l->addWidget(result);
+
+    l->addWidget(label(QStringLiteral("Separate audio"), "section"));
+    auto *separated = label(QString(), "hint");
+    l->addLayout(row({button(QStringLiteral("Separate mic, computer and music"), this, [separated, refresh]() {
+                          separated->setText(audio::separateSources());
+                          refresh();
+                      })}));
+    l->addWidget(separated);
+    l->addWidget(label(QStringLiteral("Local music folder: viewers hear it and you do not, unless \"Monitor in my headphones\" is on "
+                                      "(Music Request page)."), "hint"));
+#ifdef _WIN32
+    l->addWidget(label(QStringLiteral("Aeri: viewers hear it through the \"LinTik Aeri\" source. So that you do not hear it, set Aeri's output in "
+                                      "the Windows volume mixer to a device you are not listening to. It must also differ from the device that "
+                                      "OBS captures as computer audio, or viewers hear the music twice."), "hint"));
+    l->addLayout(row({button(QStringLiteral("Open Windows volume mixer"), this,
+                             []() { QDesktopServices::openUrl(QUrl(QStringLiteral("ms-settings:apps-volume"))); })}));
+#endif
+    refresh();
     l->addStretch();
     return area;
 }

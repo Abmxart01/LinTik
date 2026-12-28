@@ -84,6 +84,15 @@ Hub::Hub()
     backgroundTimer_.setInterval(1000);
     connect(&backgroundTimer_, &QTimer::timeout, this, [this]() {
         const QJsonObject result = call("poll").toObject();
+        const QJsonObject status = result.value(QStringLiteral("donation_status")).toObject();
+        QStringList lines;
+        for (auto it = status.begin(); it != status.end(); ++it)
+            lines << QStringLiteral("%1: %2").arg(it.key(), it.value().toString());
+        // Only on change, so that a message about a bad input stays readable.
+        const QString connection = lines.join(QStringLiteral("   "));
+        static QString shown;
+        if (connection != shown)
+            emit donationStatus(shown = connection);
         for (const auto &v : result.value(QStringLiteral("inbox")).toArray()) {
             const QJsonObject item = v.toObject();
             append(item.value(QStringLiteral("event")).toObject());

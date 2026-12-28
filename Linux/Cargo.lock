@@ -586,6 +586,7 @@ checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 name = "lintik_core"
 version = "2.0.0"
 dependencies = [
+ "base64 0.22.1",
  "rand 0.8.8",
  "reqwest",
  "serde",
@@ -1427,6 +1428,7 @@ dependencies = [
  "http",
  "httparse",
  "log",
+ "native-tls",
  "rand 0.8.8",
  "rustls",
  "rustls-pki-types",

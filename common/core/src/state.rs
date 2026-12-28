@@ -193,12 +193,14 @@ pub fn dispatch(c: Value) -> Result<Value, String> {
             let donation = lock().settings.donation.clone();
             // A busy webhook port must not stop the overlay server.
             let _ = donate::apply(&donation);
+            crate::listen::apply(&donation);
             let port = lock().settings.port;
             let actual = server::start(port)?;
             return Ok(json!({ "port": actual }));
         }
         "server_stop" => {
             crate::aeri::stop();
+            crate::listen::stop();
             donate::stop();
             server::stop();
             return Ok(Value::Null);
@@ -283,13 +285,26 @@ pub fn dispatch(c: Value) -> Result<Value, String> {
         }
         "validate_css" => json!(css::validate(arg_str(&c, "css"))),
         "music_view" => s.music.view(),
-        "poll" => json!({ "notices": crate::aeri::take_notices(), "inbox": donate::take_inbox() }),
+        "poll" => json!({ "notices": crate::aeri::take_notices(), "inbox": donate::take_inbox(), "donation_status": crate::listen::status() }),
         "player_control" => {
             let handled = s.settings.music.source == "aeri";
             if handled {
                 crate::aeri::control(arg_str(&c, "action"));
             }
             json!({ "handled": handled })
+        }
+        "connect_donations" => {
+            // Both inputs are checked before either is saved.
+            let saweria = crate::listen::saweria_key(arg_str(&c, "saweria"))?;
+            let trakteer = crate::listen::trakteer_channel(arg_str(&c, "trakteer"))?;
+            s.settings.donation.saweria = saweria;
+            s.settings.donation.trakteer = trakteer;
+            s.save()?;
+            let cfg = s.settings.donation.clone();
+            // The listener threads take the state lock, so release it before joining.
+            drop(s);
+            crate::listen::apply(&cfg);
+            return Ok(Value::Null);
         }
         "set_donation" => {
             let port = c.get("port").and_then(Value::as_u64).unwrap_or(0);

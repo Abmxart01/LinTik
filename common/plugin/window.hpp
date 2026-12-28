@@ -20,6 +20,7 @@ private:
     QWidget *overviewPage();
     QWidget *musicPage();
     QWidget *alertsPage();
+    QWidget *audioPage();
     QWidget *overlaysPage();
     QWidget *hudPage();
     QWidget *automationPage();

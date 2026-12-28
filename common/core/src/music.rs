@@ -27,7 +27,6 @@ pub struct MusicConfig {
     pub enabled: bool,
     /// "library" (local files) or "aeri" (Aeri, a YouTube Music client).
     pub source: String,
-    pub youtube_api_key: String,
     /// Aeri: cut the current song for a request, unless it is itself a request.
     pub interrupt: bool,
     pub request_command: String,
@@ -52,7 +51,6 @@ impl Default for MusicConfig {
         Self {
             enabled: true,
             source: "library".into(),
-            youtube_api_key: String::new(),
             interrupt: true,
             request_command: "!play".into(),
             cancel_command: "!cancel".into(),

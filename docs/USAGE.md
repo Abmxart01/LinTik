@@ -37,21 +37,36 @@ Choose a folder of audio files (mp3, ogg, opus, flac, wav, m4a, aac) on the **Mu
 [Aeri](https://aerimusic.app/) is an **unofficial** YouTube Music app. Using it may breach YouTube's terms, and playing copyrighted songs on LIVE can get the stream muted or penalised.
 
 1. In Aeri, open **Settings > Connections** and turn on **Stream Deck** (its local remote control).
-2. In the Google Cloud console, create a project, enable **YouTube Data API v3** and create an API key. Searches have a limited daily quota.
-3. In LinTik, open **Music Request**, tick **Play requests in Aeri**, paste the key and save.
-4. In OBS, add an **Application Audio Capture** source for Aeri (Windows).
+2. In LinTik, open **Music Request**, tick **Play requests in Aeri** and save.
+3. Open **Audio** and press **Separate mic, computer and music** to add the Aeri capture source (Windows).
+
+No API key is needed. LinTik looks songs up through the search endpoint of the YouTube Music web page. That endpoint is not a public API, so YouTube can change or block it without notice.
 
 With **Start requests at once** ticked, a request cuts whatever normal song is playing. If another viewer's request is playing, the new one plays right after it. While this mode is on, the local folder and LinTik volume do not apply. Aeri's remote control has no password: any program on this computer can control it.
 
+## Audio
+
+**Clear voice:** choose your microphone and press **Make my voice clear**. LinTik adds OBS filters for noise removal, noise gate, voice EQ, compressor and limiter. **Remove** takes them away again. Pressing the button again resets them. The filters cannot repair distortion made before OBS: if your voice already crackles, lower the microphone level in your system settings. If quiet words get cut off, lower the thresholds of **LinTik Noise Gate** in the source's filters.
+
+**Separate audio:** the button makes sure your microphone and computer audio each have their own mixer source, and on Windows adds **LinTik Aeri**. Sources are added to the current scene only; use **Add > Existing** in your other scenes.
+
+**Music for viewers only:**
+
+- Local music folder: leave **Monitor in my headphones** off on the **Music Request** page.
+- Aeri (Windows): press **Open Windows volume mixer** and set Aeri's output to a device you are not listening to (for example a monitor output with no speakers, or a virtual audio cable). It must also differ from the device OBS captures as computer audio, otherwise viewers hear the music twice.
+
 ## Donations (Saweria and Trakteer)
 
-Both services send webhooks over the internet, so they need a tunnel to your PC.
+Open **Alerts**, paste and press **Connect**:
 
-1. Open **Alerts**, tick **Receive donation webhooks** and save.
-2. Install [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) and run `cloudflared tunnel --url http://127.0.0.1:4748`.
-3. Paste the `https://...trycloudflare.com` address into LinTik, copy each webhook URL and paste it into the Saweria or Trakteer webhook settings. Send a test from their page.
+- **Saweria:** the alert overlay URL from your Saweria dashboard (it contains `streamKey=`).
+- **Trakteer:** the **Channel ID** from <https://trakteer.id/manage/webhook/websocket>.
 
-The quick tunnel address changes each time you start it, so update the URLs then. Keep them private: anyone who has one can send fake donations (**New secret** replaces them). Donations made while OBS or the tunnel is closed are not replayed by LinTik.
+The status line shows whether each service is connected. Send a test from the service's dashboard. Trakteer tests are shown but not added to the goal or leaderboard. A Saweria test may be counted; use **Reset goal and leaderboard** afterwards.
+
+LinTik uses the same alert streams as those services' own overlays. Neither service documents them, so they can change without notice. Treat both values like passwords: anyone who has them can read your alerts. Donations made while OBS is closed are not replayed.
+
+**Fallback (webhook):** tick **Advanced: webhook through a tunnel**, tick **Receive donation webhooks** and save. Run `cloudflared tunnel --url http://127.0.0.1:4748`, paste the `https://...trycloudflare.com` address, then copy each webhook URL into the service. Do not use this together with **Connect** for the same service, or donations show twice.
 
 ## Goal bar and leaderboard
 

@@ -62,6 +62,7 @@ signals:
     void musicChanged();
     void historyCleared();
     void uiChanged();
+    void donationStatus(const QString &text);
 
 private:
     Hub();

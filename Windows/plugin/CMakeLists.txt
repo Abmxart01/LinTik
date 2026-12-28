@@ -26,6 +26,7 @@ add_library(tiklite MODULE
     ${LINTIK_COMMON}/hud.cpp
     ${LINTIK_COMMON}/window.hpp
     ${LINTIK_COMMON}/window.cpp
+    ${LINTIK_COMMON}/audio.cpp
     task-pool.hpp
     event-bus.hpp
     event-bus.cpp

@@ -20,6 +20,9 @@ const MAX_BODY: usize = 64 * 1024;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DonationConfig {
+    /// Saweria stream key and Trakteer channel for the direct alert streams.
+    pub saweria: String,
+    pub trakteer: String,
     pub enabled: bool,
     pub port: u16,
     /// Part of the webhook path; anyone who knows it can post a donation.
@@ -28,7 +31,7 @@ pub struct DonationConfig {
 
 impl Default for DonationConfig {
     fn default() -> Self {
-        Self { enabled: false, port: 4748, secret: String::new() }
+        Self { saweria: String::new(), trakteer: String::new(), enabled: false, port: 4748, secret: String::new() }
     }
 }
 
@@ -132,11 +135,17 @@ pub fn take_inbox() -> Vec<Value> {
 
 fn accept(provider: &str, body: &Value) -> bool {
     let Some((id, ev)) = parse(provider, body) else { return false };
+    deliver(provider, &id, ev);
+    true
+}
+
+/// Shows one donation, once: retries and replays with a known id are ignored.
+pub(crate) fn deliver(provider: &str, id: &str, ev: Event) {
     if !id.is_empty() {
         let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
-        let key = format!("{provider}:{id}");
+        let key = format!("{provider}:{id}:{}", ev.test);
         if seen.contains(&key) {
-            return true; // a retry of something already shown
+            return;
         }
         seen.push_back(key);
         if seen.len() > 500 {
@@ -149,7 +158,6 @@ fn accept(provider: &str, body: &Value) -> bool {
     if inbox.len() < 100 {
         inbox.push(out);
     }
-    true
 }
 
 fn handle(mut stream: TcpStream, secret: &str) -> std::io::Result<()> {
@@ -251,7 +259,7 @@ mod tests {
     #[test]
     fn webhook_needs_the_secret_and_ignores_retries() {
         let free = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-        apply(&DonationConfig { enabled: true, port: free, secret: "s3cret".into() }).unwrap();
+        apply(&DonationConfig { enabled: true, port: free, secret: "s3cret".into(), ..Default::default() }).unwrap();
         let post = |path: &str| {
             let body = r#"{"id":"t1","donator_name":"Hook","amount_raw":7000}"#;
             let mut s = TcpStream::connect(("127.0.0.1", free)).unwrap();
