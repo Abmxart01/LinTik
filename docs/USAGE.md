@@ -52,7 +52,7 @@ Limits:
 2. In LinTik, set **Play requests with** to **Aeri app** and save.
 3. Open **Audio** and press **Separate mic, computer and music** to add the Aeri capture source (Windows). Press **Open Windows volume mixer** and set Aeri's output to a device you do not listen to if only viewers should hear it.
 
-A song handed to Aeri leaves the LinTik queue, so the overlay does not show it as now playing. Aeri's remote control has no password: any program on this computer can control it.
+The overlay and dock show what Aeri is playing as now playing, with the viewer's name for requested songs. Aeri's remote control has no password: any program on this computer can control it.
 
 **Local files instead:** set **Play requests with** to **Local music folder** and choose a folder of audio files (mp3, ogg, opus, flac, wav, m4a, aac), or queue a direct audio URL you are licensed to stream. These play through the OBS source "LinTik Music" on output channel 40. LinTik does not download from streaming services and does not bypass DRM.
 

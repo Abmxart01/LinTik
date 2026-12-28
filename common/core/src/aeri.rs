@@ -79,8 +79,9 @@ struct Player {
     socket: Option<WebSocket<TcpStream>>,
     snapshot: Value,
     pending: Option<Pending>,
-    /// Video ids of requests, so that one viewer's song never cuts another's.
-    requested: VecDeque<String>,
+    /// Requests sent to Aeri as (video id, viewer): one viewer's song never
+    /// cuts another's, and "now playing" can name who asked.
+    requested: VecDeque<(String, String)>,
     retry_at: Option<Instant>,
     offline: bool,
 }
@@ -127,6 +128,7 @@ impl Player {
 
     fn failed(&mut self, error: &str) {
         self.socket = None;
+        show(None, false);
         if !self.offline {
             notify(format!("Aeri: {error}. Requests stay in the queue."));
         }
@@ -145,6 +147,15 @@ impl Player {
         }
     }
 
+    fn show_current(&self, current: Option<&str>) {
+        let text = |key: &str| self.snapshot[key].as_str().unwrap_or("").trim().to_string();
+        let (title, artist) = (text("title"), text("artist"));
+        let Some(video) = current.filter(|_| !title.is_empty()) else { return show(None, false) };
+        let title = if artist.is_empty() { title } else { format!("{title} - {artist}") };
+        let user = self.requested.iter().rev().find(|(v, _)| v == video).map_or("Aeri", |(_, u)| u);
+        show(Some((video, &title, user)), self.snapshot["playing"] != true);
+    }
+
     fn tick(&mut self) {
         if self.retry_at.is_some_and(|t| Instant::now() < t) {
             return;
@@ -158,13 +169,19 @@ impl Player {
         if !enabled {
             self.socket = None;
             self.pending = None;
-            return;
-        }
-        if next.is_none() && self.pending.is_none() && self.socket.is_none() {
+            show(None, false);
             return;
         }
         if let Err(e) = self.connect().and_then(|_| self.read()) {
-            return self.failed(&e);
+            // Only worth a notice when somebody is waiting for a song.
+            if next.is_none() && self.pending.is_none() {
+                self.socket = None;
+                self.retry_at = Some(Instant::now() + Duration::from_secs(5));
+            } else {
+                self.failed(&e);
+            }
+            show(None, false);
+            return;
         }
         self.offline = false;
         self.retry_at = None;
@@ -172,6 +189,7 @@ impl Player {
             return;
         }
         let current = self.snapshot["id"].as_str().map(str::to_string);
+        self.show_current(current.as_deref());
 
         if let Some(p) = &self.pending {
             if current.as_deref() == Some(p.video.as_str()) {
@@ -210,7 +228,7 @@ impl Player {
             notify(format!("{user}: \"{query}\" was not found on YouTube"));
             return;
         };
-        let requested_is_playing = current.as_ref().is_some_and(|c| self.requested.contains(c)) && self.snapshot["playing"] == true;
+        let requested_is_playing = current.as_ref().is_some_and(|c| self.requested.iter().any(|(v, _)| v == c)) && self.snapshot["playing"] == true;
         if let Err(e) = self.send(json!({ "cmd": "enqueue", "value": video, "next": true })) {
             return self.failed(&e);
         }
@@ -218,11 +236,18 @@ impl Player {
         if current.as_deref() != Some(video.as_str()) {
             self.pending = Some(Pending { video: video.clone(), since: Instant::now(), skip: interrupt && !requested_is_playing });
         }
-        self.requested.push_back(video);
+        self.requested.push_back((video, user.clone()));
         if self.requested.len() > 100 {
             self.requested.pop_front();
         }
         notify(format!("Up next for {user}: {title}"));
+    }
+}
+
+fn show(song: Option<(&str, &str, &str)>, paused: bool) {
+    let mut s = state::lock();
+    if s.music.mirror(song, paused) {
+        s.publish_music();
     }
 }
 
@@ -251,7 +276,7 @@ mod tests {
         std::thread::spawn(move || {
             let mut ws = tungstenite::accept(listener.accept().unwrap().0).unwrap();
             let (mut id, mut next) = ("radio".to_string(), String::new());
-            let snapshot = |id: &str, next: &str| Message::Text(json!({ "id": id, "playing": true, "up_next": [{ "id": next }] }).to_string());
+            let snapshot = |id: &str, next: &str| Message::Text(json!({ "id": id, "title": id.to_uppercase(), "artist": "Band", "playing": true, "up_next": [{ "id": next }] }).to_string());
             let _ = ws.send(snapshot(&id, &next));
             while let Ok(Message::Text(t)) = ws.read() {
                 let v: Value = serde_json::from_str(&t).unwrap();
@@ -283,6 +308,11 @@ mod tests {
         // First request cuts the radio song; the second is queued behind it without a skip.
         assert_eq!(log, ["enqueue blue-sky", "next ", "enqueue red-moon"]);
         assert!(state::lock().music.queue.is_empty());
+        let now = |key: &str| state::lock().music.public_view()["now"][key].as_str().unwrap_or("").to_string();
+        assert_eq!((now("title"), now("user")), ("BLUE-SKY - Band".into(), "A".into()));
+        state::lock().settings.music.source = "library".into();
+        player.tick();
+        assert!(state::lock().music.now.is_none(), "another source must not keep Aeri's song");
         assert!(crate::player::take_notices().iter().any(|n| n.contains("red moon")));
     }
 }

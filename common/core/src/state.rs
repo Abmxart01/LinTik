@@ -370,7 +370,14 @@ pub fn dispatch(c: Value) -> Result<Value, String> {
             s.publish_music();
             Value::Null
         }
-        "music_stop" => { s.music.stop(); s.publish_music(); Value::Null }
+        "music_stop" => {
+            if s.settings.music.source == "aeri" {
+                crate::aeri::control("pause");
+            }
+            s.music.stop();
+            s.publish_music();
+            Value::Null
+        }
         _ => return Err(format!("Unknown command '{cmd}'")),
     };
     Ok(out)

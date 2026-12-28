@@ -7,6 +7,8 @@ const HISTORY_MAX: usize = 100;
 /// A YouTube request that is still to be looked up, and one that was found.
 pub const QUERY: &str = "ytq:";
 pub const VIDEO: &str = "yt:";
+/// The song another app (Aeri) reports as playing; LinTik does not play it.
+pub const MIRROR: &str = "aeri-now:";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Track {
@@ -249,6 +251,30 @@ impl Music {
             self.history.push_front(done);
             self.history.truncate(HISTORY_MAX);
         }
+    }
+
+    /// Shows what another app is playing as "now playing", or clears it with
+    /// `None`. Returns whether the view changed.
+    pub fn mirror(&mut self, song: Option<(&str, &str, &str)>, paused: bool) -> bool {
+        let shown = self.now.as_ref().and_then(|r| r.track.uri.strip_prefix(MIRROR));
+        let Some((video, title, user)) = song else {
+            if shown.is_none() {
+                return false;
+            }
+            self.now = None;
+            self.paused = false;
+            return true;
+        };
+        let same = shown == Some(video) && self.now.as_ref().is_some_and(|r| r.track.title == title && r.user == user);
+        if same && self.paused == paused {
+            return false;
+        }
+        if !same {
+            let track = Track { title: title.into(), uri: format!("{MIRROR}{video}") };
+            self.now = Some(self.make(track, user, "", true));
+        }
+        self.paused = paused;
+        true
     }
 
     /// Whether LinTik itself can play this entry now.
