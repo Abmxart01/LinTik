@@ -56,6 +56,14 @@ The overlay and dock show what Aeri is playing as now playing, with the viewer's
 
 **Local files instead:** set **Play requests with** to **Local music folder** and choose a folder of audio files (mp3, ogg, opus, flac, wav, m4a, aac), or queue a direct audio URL you are licensed to stream. These play through the OBS source "LinTik Music" on output channel 40. LinTik does not download from streaming services and does not bypass DRM.
 
+## Privacy screen
+
+**Privacy screen on/off** (Overview page, or the hotkey **LinTik: Privacy screen on/off**) covers the stream and recording with a blank screen in every scene. Turn it on before typing a password or opening private data, and check that the preview is blank. Sound is not affected. It starts off each time OBS starts and turns off when you switch scene collection. If a game runs as administrator, OBS also has to run as administrator for its hotkeys to work.
+
+## Greeting overlay
+
+Add the **greeting** widget in the overlay editor. It shows "Halo, {name}!" with the viewer's TikTok name a few seconds after they join; text, delay and duration are widget settings. TikTok does not report every join.
+
 ## Audio
 
 **Clear voice:** choose your microphone and press **Make my voice clear**. LinTik adds OBS filters for noise removal, noise gate, voice EQ, compressor and limiter. **Remove** takes them away again. Pressing the button again resets them. The filters cannot repair distortion made before OBS: if your voice already crackles, lower the microphone level in your system settings. If quiet words get cut off, lower the thresholds of **LinTik Noise Gate** in the source's filters.

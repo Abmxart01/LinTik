@@ -16,8 +16,8 @@ const THEMES = {
 .chat-avatar{width:36px;height:36px;border-radius:50%;flex:none;background:#3a404c;display:flex;align-items:center;justify-content:center;font-size:18px;object-fit:cover}
 .chat-username{font-weight:700;color:#7fd4c1;margin-right:8px}
 .chat-text{overflow-wrap:anywhere}
-.gift-notification,.follow-notification{background:rgba(14,16,20,.85);border-left:6px solid #f2b84b;border-radius:6px;padding:14px 18px}
-.follow-notification{border-left-color:#7fd4c1}
+.gift-notification,.follow-notification,.greeting{background:rgba(14,16,20,.85);border-left:6px solid #f2b84b;border-radius:6px;padding:14px 18px}
+.follow-notification,.greeting{border-left-color:#7fd4c1}
 .viewer-counter,.like-counter{display:inline-block;background:rgba(14,16,20,.72);border-radius:6px;padding:10px 16px;font-weight:700}
 .now-playing,.music-player,.music-queue{background:rgba(14,16,20,.78);border-radius:6px;padding:12px 16px}
 .music-queue ol{margin:6px 0 0;padding-left:1.4em}
@@ -169,8 +169,21 @@ function alert(item, node) {
   alertNext(item);
 }
 
+// Greets a viewer a moment after they join. A busy room keeps only the newest few
+// waiting, so nobody is greeted long after arriving.
+function greet(item, name) {
+  const delay = Math.max(0, Number(opt(item.w, 'delay_sec', 3)) || 0) * 1000;
+  setTimeout(() => {
+    if (widgets.get(item.w.id) !== item) return;
+    while (item.pending.length >= 3) item.pending.shift();
+    alert(item, el('div', 'greeting', String(opt(item.w, 'text', 'Halo, {name}!')).split('{name}').join(name)));
+  }, delay);
+}
+
 function live(ev) {
   for (const item of widgets.values()) {
+    if (item.type === 'greeting' && ev.kind === 'join' && ev.user) greet(item, ev.user);
+
     if (item.type === 'chat' && (ev.kind === 'chat' || (ev.kind === 'gift' && String(opt(item.w, 'show_gifts', true)) !== 'false'))) chatLine(item, ev);
     else if (item.type === 'gift' && ev.kind === 'gift' && ev.value >= Number(opt(item.w, 'min_coins', 0)))
       alert(item, el('div', 'gift-notification', `${ev.user} sent ${ev.text} x${ev.count}`));

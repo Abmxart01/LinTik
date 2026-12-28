@@ -274,6 +274,17 @@ QWidget *MainWindow::overviewPage()
     l->addWidget(song);
     l->addWidget(label(QStringLiteral("Overlay server"), "section"));
     l->addWidget(server);
+    l->addWidget(label(QStringLiteral("Privacy screen"), "section"));
+    l->addWidget(label(QStringLiteral("Covers your stream and recording with a blank screen while you type a password or open private data. "
+                                      "Set a hotkey in OBS Settings > Hotkeys: \"LinTik: Privacy screen on/off\". Sound keeps going."), "hint"));
+    auto *privacyState = label(QString(), "hint");
+    auto showPrivacy = [privacyState](bool on) {
+        privacyState->setText(on ? QStringLiteral("ON: viewers see a blank screen") : QStringLiteral("Off: viewers see your scene"));
+    };
+    showPrivacy(Hub::shared().privacyOn());
+    QObject::connect(&Hub::shared(), &Hub::privacyChanged, privacyState, showPrivacy);
+    l->addLayout(row({button(QStringLiteral("Privacy screen on/off"), this, []() { Hub::shared().togglePrivacy(); })}));
+    l->addWidget(privacyState);
     l->addStretch();
 
     auto refresh = [chat, output, song, server]() {

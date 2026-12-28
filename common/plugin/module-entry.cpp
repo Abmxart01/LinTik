@@ -40,6 +40,7 @@ void flipHud(const char *key)
 }
 
 Hotkey g_hotkeys[] = {
+    {"lintik.privacy", "LinTik: Privacy screen on/off", [] { lintik::Hub::shared().togglePrivacy(); }},
     {"lintik.hud.visible", "LinTik: Show/hide streamer HUD", [] { flipHud("visible"); }},
     {"lintik.hud.click_through", "LinTik: Toggle HUD click-through", [] { flipHud("click_through"); }},
     {"lintik.music.pause", "LinTik: Pause/resume music", [] { lintik::Hub::shared().togglePause(); }},

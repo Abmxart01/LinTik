@@ -14,6 +14,8 @@ namespace {
 
 constexpr int kMusicChannel = 40; // OBS frontend uses 0-6; global sources are heard in every scene.
 constexpr int kSoundChannel = 41;
+// Higher channels are drawn on top, so this one covers the scene and transitions.
+constexpr int kPrivacyChannel = 63;
 constexpr size_t kHistoryMax = 1000;
 const char *kMusicName = "LinTik Music";
 const char *kSoundName = "LinTik Sounds";
@@ -490,6 +492,34 @@ void Hub::stopMusic()
     emit musicChanged();
 }
 
+void Hub::togglePrivacy()
+{
+    if (privacy_) {
+        obs_set_output_source(kPrivacyChannel, nullptr);
+        privacy_ = false;
+    } else {
+        obs_video_info video;
+        if (!obs_get_video_info(&video))
+            return;
+        obs_data_t *data = obs_data_create();
+        obs_data_set_int(data, "color", 0xFF1C1A18); // ABGR
+        obs_data_set_int(data, "width", video.base_width);
+        obs_data_set_int(data, "height", video.base_height);
+        obs_source_t *cover =
+            obs_source_create_private(obs_get_latest_input_type_id("color_source"), "LinTik Privacy", data);
+        obs_data_release(data);
+        if (cover) {
+            obs_set_output_source(kPrivacyChannel, cover);
+            obs_source_release(cover);
+            privacy_ = true;
+        }
+    }
+    const QString state = privacy_ ? QStringLiteral("Privacy screen ON: viewers see a blank screen")
+                                   : QStringLiteral("Privacy screen off: viewers see your scene");
+    append({{QStringLiteral("kind"), QStringLiteral("system")}, {QStringLiteral("text"), state}});
+    emit privacyChanged(privacy_);
+}
+
 void Hub::applyMusicSettings()
 {
     const QJsonObject music = settings().value(QStringLiteral("music")).toObject();
@@ -513,6 +543,8 @@ void Hub::releaseSources()
     reverts_.clear();
     if (playing_)
         stopMusic();
+    if (privacy_)
+        togglePrivacy();
     obs_set_output_source(kMusicChannel, nullptr);
     obs_set_output_source(kSoundChannel, nullptr);
 }

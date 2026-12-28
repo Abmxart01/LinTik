@@ -30,6 +30,9 @@ public:
 
     void testEvent(const QString &kind, const QString &text, qint64 count = 1, qint64 value = 1,
                    const QString &user = QStringLiteral("Test viewer"));
+    /// Covers the whole program output with a dark screen, in every scene.
+    void togglePrivacy();
+    bool privacyOn() const { return privacy_; }
     void outputTrigger(const char *trigger);
     void runAction(const QJsonObject &action);
 
@@ -57,6 +60,7 @@ public:
     qint64 likes() const { return likes_; }
 
 signals:
+    void privacyChanged(bool on);
     void eventReceived(const QJsonObject &event);
     void statsChanged();
     void statusChanged();
@@ -93,6 +97,7 @@ private:
     int failures_ = 0;
     bool wanted_ = false;
     bool playing_ = false;
+    bool privacy_ = false;
     bool paused_ = false;
     bool stopped_ = false;
 };
