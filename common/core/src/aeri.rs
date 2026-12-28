@@ -103,6 +103,7 @@ impl Player {
         let (socket, _) = tungstenite::client(format!("ws://127.0.0.1:{}", self.port), stream).map_err(|_| fail())?;
         socket.get_ref().set_read_timeout(Some(Duration::from_millis(20))).map_err(|_| fail())?;
         self.socket = Some(socket);
+        notify("Aeri: connected".into());
         self.snapshot = Value::Null;
         Ok(())
     }
@@ -130,7 +131,7 @@ impl Player {
         self.socket = None;
         show(None, false);
         if !self.offline {
-            notify(format!("Aeri: {error}. Requests stay in the queue."));
+            notify(format!("Aeri: {error} (Settings > Connections > Stream Deck). Requests stay in the queue."));
         }
         self.offline = true;
         self.retry_at = Some(Instant::now() + Duration::from_secs(5));
@@ -173,14 +174,7 @@ impl Player {
             return;
         }
         if let Err(e) = self.connect().and_then(|_| self.read()) {
-            // Only worth a notice when somebody is waiting for a song.
-            if next.is_none() && self.pending.is_none() {
-                self.socket = None;
-                self.retry_at = Some(Instant::now() + Duration::from_secs(5));
-            } else {
-                self.failed(&e);
-            }
-            show(None, false);
+            self.failed(&e);
             return;
         }
         self.offline = false;
