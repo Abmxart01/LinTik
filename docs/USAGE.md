@@ -62,6 +62,10 @@ The overlay and dock show what Aeri is playing as now playing, with the viewer's
 
 **Separate audio:** the button makes sure your microphone and computer audio each have their own mixer source. Sources are added to the current scene only; use **Add > Existing** in your other scenes.
 
+**Music under your voice:** **Lower music while I talk** adds a compressor to the LinTik music sources, keyed by your microphone. Press it again after adding a new music source. It only affects music that reaches viewers through a LinTik source: if **Computer Audio** also captures the player, send the player to another output device in the Windows volume mixer.
+
+**Aeri capture is silent:** open the properties of **LinTik Aeri** and pick the Aeri window (`ytm-rs.exe`) while Aeri is open on screen.
+
 **Music for viewers only:** **LinTik Player** and **LinTik Music** have their own mixer channels. Leave **Monitor in my headphones** off on the **Music Request** page: viewers hear the music and you do not.
 
 ## Donations (Saweria and Trakteer)

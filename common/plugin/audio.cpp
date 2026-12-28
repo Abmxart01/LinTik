@@ -126,6 +126,63 @@ QString removeEnhancement(const QString &microphone)
     return QStringLiteral("Voice filters removed from %1").arg(microphone);
 }
 
+namespace {
+
+const char *kDucking = "LinTik Ducking";
+const char *kMusicSources[] = {"LinTik Music", "LinTik Player", "LinTik Aeri"};
+
+/// Removes the ducking filter from every music source.
+void dropDucking()
+{
+    for (const char *name : kMusicSources) {
+        obs_source_t *source = obs_get_source_by_name(name);
+        if (!source)
+            continue;
+        if (obs_source_t *old = obs_source_get_filter_by_name(source, kDucking)) {
+            obs_source_filter_remove(source, old);
+            obs_source_release(old);
+        }
+        obs_source_release(source);
+    }
+}
+
+} // namespace
+
+QString duckMusic(const QString &microphone)
+{
+    if (microphone.isEmpty())
+        return QStringLiteral("Choose a microphone first");
+    if (!available("compressor_filter"))
+        return QStringLiteral("This OBS has no compressor filter");
+    dropDucking();
+    obs_data_t *settings = obs_data_create_from_json(
+        R"({"ratio":8.0,"threshold":-35.0,"attack_time":30,"release_time":600,"output_gain":0.0})");
+    obs_data_set_string(settings, "sidechain_source", microphone.toUtf8().constData());
+    QStringList done;
+    for (const char *name : kMusicSources) {
+        obs_source_t *source = obs_get_source_by_name(name);
+        if (!source)
+            continue;
+        if (obs_source_t *filter = obs_source_create_private("compressor_filter", kDucking, settings)) {
+            obs_source_filter_add(source, filter);
+            obs_source_release(filter);
+            done << QString::fromLatin1(name);
+        }
+        obs_source_release(source);
+    }
+    obs_data_release(settings);
+    obs_frontend_save();
+    return done.isEmpty() ? QStringLiteral("No music source yet: add the player or press Separate, then try again")
+                          : QStringLiteral("Music now gets quieter while you talk: %1").arg(done.join(QStringLiteral(", ")));
+}
+
+QString removeDucking()
+{
+    dropDucking();
+    obs_frontend_save();
+    return QStringLiteral("Music keeps its volume while you talk");
+}
+
 QString addPlayer(const QString &url)
 {
     if (!available("browser_source"))

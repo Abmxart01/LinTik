@@ -17,6 +17,11 @@ QString removeEnhancement(const QString &microphone);
 /// with its sound in the OBS mixer.
 QString addPlayer(const QString &url);
 
+/// Turns the music down while the streamer talks, on every music source that
+/// exists. Returns a line for the streamer.
+QString duckMusic(const QString &microphone);
+QString removeDucking();
+
 /// Makes sure mic, computer audio and music each have their own mixer source.
 QString separateSources();
 

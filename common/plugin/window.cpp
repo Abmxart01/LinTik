@@ -792,6 +792,17 @@ QWidget *MainWindow::audioPage()
                       button(QStringLiteral("Remove"), this, [mic, result]() { result->setText(audio::removeEnhancement(mic->currentText())); })}));
     l->addWidget(result);
 
+    l->addWidget(label(QStringLiteral("Music under my voice"), "section"));
+    l->addWidget(label(QStringLiteral("Turns the music down while the microphone chosen above picks you up, and back up when you stop."), "hint"));
+    auto *ducked = label(QString(), "hint");
+    l->addLayout(row({button(QStringLiteral("Lower music while I talk"), this, [mic, ducked, refresh]() {
+                          if (mic->count() == 0)
+                              refresh();
+                          ducked->setText(audio::duckMusic(mic->currentText()));
+                      }),
+                      button(QStringLiteral("Turn off"), this, [ducked]() { ducked->setText(audio::removeDucking()); })}));
+    l->addWidget(ducked);
+
     l->addWidget(label(QStringLiteral("Separate audio"), "section"));
     auto *separated = label(QString(), "hint");
     l->addLayout(row({button(QStringLiteral("Separate mic, computer and music"), this, [separated, refresh]() {
