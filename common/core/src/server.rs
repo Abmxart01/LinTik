@@ -9,11 +9,12 @@ use std::sync::mpsc::{sync_channel, RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
+use tungstenite::{handshake::derive_accept_key, protocol::Role, Message, WebSocket};
 
-const MAX_CONNECTIONS: usize = 48;
+const MAX_CONNECTIONS: usize = 128;
 const MAX_BODY: usize = 2 * 1024 * 1024;
 const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline' 'self' https:; \
-img-src data: https: 'self'; font-src data: https:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'";
+img-src data: https: 'self'; font-src data: https:; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; frame-src 'self'; base-uri 'none'; form-action 'none'";
 
 static PORT: AtomicU16 = AtomicU16::new(0);
 static CONNECTIONS: AtomicUsize = AtomicUsize::new(0);
@@ -24,9 +25,9 @@ pub fn port() -> u16 {
     PORT.load(Ordering::SeqCst)
 }
 
-/// Never blocks: a client that falls 256 messages behind is dropped and reconnects.
+/// Never blocks: a client that falls 1024 messages behind is dropped and reconnects.
 pub fn publish(event: &str, data: &Value) {
-    let msg: Arc<str> = format!("event: {event}\ndata: {data}\n\n").into();
+    let msg: Arc<str> = json!({ "event": event, "data": data }).to_string().into();
     CLIENTS.lock().unwrap_or_else(|e| e.into_inner()).retain(|c| c.try_send(msg.clone()).is_ok());
 }
 
@@ -122,6 +123,7 @@ fn handle(mut stream: TcpStream, stopping: &AtomicBool) -> std::io::Result<()> {
     let path = target.split(['?', '#']).next().unwrap_or("").to_string();
     let (mut host, mut token, mut length) = (String::new(), String::new(), 0usize);
     let mut from_player = false;
+    let (mut origin, mut ws_key) = (String::new(), String::new());
     loop {
         let mut h = String::new();
         if reader.read_line(&mut h)? == 0 || h.trim().is_empty() {
@@ -132,6 +134,8 @@ fn handle(mut stream: TcpStream, stopping: &AtomicBool) -> std::io::Result<()> {
                 "host" => host = v.trim().to_string(),
                 "x-lintik-token" => token = v.trim().to_string(),
                 "x-lintik-player" => from_player = true,
+                "origin" => origin = v.trim().to_string(),
+                "sec-websocket-key" => ws_key = v.trim().to_string(),
                 "content-length" => length = v.trim().parse().unwrap_or(usize::MAX),
                 _ => {}
             }
@@ -176,7 +180,8 @@ fn handle(mut stream: TcpStream, stopping: &AtomicBool) -> std::io::Result<()> {
             reply_json(&mut stream, "200 OK", json!({}))
         }
         ("GET", "/api/state") => reply_json(&mut stream, "200 OK", overlay_state()),
-        ("GET", "/events") => sse(stream, stopping),
+        // WebSockets are not covered by CORS: only our own pages may listen.
+        ("GET", "/events") if !ws_key.is_empty() && origin == format!("http://{host}") => events(stream, &ws_key, stopping),
         ("POST", "/api/overlay" | "/api/validate" | "/api/test") => {
             let expected = state::lock().settings.token.clone();
             if expected.is_empty() || token != expected {
@@ -216,22 +221,31 @@ fn handle(mut stream: TcpStream, stopping: &AtomicBool) -> std::io::Result<()> {
     }
 }
 
-fn sse(mut stream: TcpStream, stopping: &AtomicBool) -> std::io::Result<()> {
-    let (tx, rx) = sync_channel::<Arc<str>>(256);
+/// A WebSocket, not server-sent events: the browser in OBS allows only six HTTP
+/// connections to one server across all its sources, so a seventh overlay stayed blank.
+fn events(mut stream: TcpStream, key: &str, stopping: &AtomicBool) -> std::io::Result<()> {
+    let (tx, rx) = sync_channel::<Arc<str>>(1024);
     CLIENTS.lock().unwrap_or_else(|e| e.into_inner()).push(tx);
-    write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: close\r\n\r\nretry: 1500\n\n")?;
+    stream.set_nodelay(true)?;
+    write!(stream, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {}\r\n\r\n",
+        derive_accept_key(key.as_bytes()))?;
+    let mut socket = WebSocket::from_raw_socket(stream, Role::Server, None);
     let mut idle = 0u32;
     while !stopping.load(Ordering::SeqCst) {
-        match rx.recv_timeout(Duration::from_millis(250)) {
-            Ok(msg) => stream.write_all(msg.as_bytes())?,
+        let msg = match rx.recv_timeout(Duration::from_millis(250)) {
+            Ok(msg) => Message::Text(msg.to_string()),
             Err(RecvTimeoutError::Timeout) => {
                 idle += 1;
-                if idle >= 40 {
-                    idle = 0;
-                    stream.write_all(b": ping\n\n")?;
+                if idle < 40 {
+                    continue;
                 }
+                idle = 0;
+                Message::Ping(Vec::new())
             }
             Err(RecvTimeoutError::Disconnected) => break,
+        };
+        if socket.send(msg).is_err() {
+            break;
         }
     }
     Ok(())
@@ -262,6 +276,22 @@ mod tests {
         let body = "{\"css\":\"a{\"}";
         let ok = request(p, &format!("POST /api/validate HTTP/1.1\r\nHost: localhost:{{p}}\r\nX-LinTik-Token: secret-token-000000\r\nContent-Length: {}\r\n\r\n{body}", body.len()));
         assert!(ok.contains("never closed"), "{ok}");
+        let url = format!("ws://127.0.0.1:{p}/events");
+        let connect = |origin: String| {
+            use tungstenite::client::IntoClientRequest;
+            let mut req = url.as_str().into_client_request().unwrap();
+            req.headers_mut().insert("Origin", origin.parse().unwrap());
+            let tcp = TcpStream::connect(("127.0.0.1", p)).unwrap();
+            tungstenite::client(req, tcp).map(|(ws, _)| ws)
+        };
+        assert!(connect("http://evil.example".into()).is_err());
+        // More listeners than a browser's six-per-server HTTP limit.
+        let mut sockets: Vec<_> = (0..12).map(|_| connect(format!("http://127.0.0.1:{p}")).unwrap()).collect();
+        thread::sleep(Duration::from_millis(100));
+        publish("live", &json!({ "kind": "follow" }));
+        for ws in &mut sockets {
+            assert!(ws.read().unwrap().to_text().unwrap().contains("follow"));
+        }
         stop();
         assert_eq!(port(), 0);
         assert!(TcpStream::connect(("127.0.0.1", p)).is_err());
