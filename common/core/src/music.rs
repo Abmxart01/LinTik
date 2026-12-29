@@ -87,6 +87,8 @@ pub struct Music {
     pub history: VecDeque<Request>,
     next_id: u64,
     last_request: HashMap<String, u64>,
+    /// Cooldown in force at the last request, for the queue overlay's tag.
+    cooldown_sec: u64,
     autoplay_pos: usize,
 }
 
@@ -183,6 +185,7 @@ impl Music {
             self.last_request.retain(|_, t| *t + keep > now);
         }
         self.last_request.insert(key.to_string(), now);
+        self.cooldown_sec = cfg.cooldown_sec;
         if self.queue.len() >= cfg.max_queue {
             return Err("the queue is full".into());
         }
@@ -335,7 +338,9 @@ impl Music {
 
     /// Viewer-safe view: titles and names only, never file paths or unapproved requests.
     pub fn public_view(&self) -> serde_json::Value {
-        let item = |r: &Request| serde_json::json!({ "title": r.track.title, "user": r.user });
+        // `cooldown_until` (epoch seconds) says when this viewer may request again.
+        let item = |r: &Request| serde_json::json!({ "title": r.track.title, "user": r.user,
+            "cooldown_until": self.last_request.get(&r.handle).map_or(0, |t| t + self.cooldown_sec) });
         // The video id lets the overlay show the song's cover.
         let now = self.now.as_ref().map(|r| {
             let mut now = item(r);
@@ -345,7 +350,8 @@ impl Music {
             now
         });
         serde_json::json!({ "now": now, "paused": self.paused,
-            "queue": self.queue.iter().filter(|r| r.approved).map(item).collect::<Vec<_>>() })
+            "queue": self.queue.iter().filter(|r| r.approved).map(item).collect::<Vec<_>>(),
+            "done": self.history.iter().take(10).map(item).collect::<Vec<_>>() })
     }
 }
 
@@ -372,6 +378,8 @@ mod tests {
         assert!(!m.public_view().to_string().contains("/m/"));
         assert!(m.advance(&cfg).is_none());
         assert_eq!(m.history.len(), 1);
+        let done = &m.public_view()["done"][0];
+        assert_eq!((done["title"].as_str(), done["cooldown_until"].as_u64()), (Some("Blue Sky"), Some(100 + cfg.cooldown_sec)));
     }
 
     #[test]

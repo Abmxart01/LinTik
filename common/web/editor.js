@@ -11,7 +11,7 @@ const SETTINGS = {
   ticker: [['text', 'Running text', 'Selamat datang di LIVE! Ketik !play judul lagu untuk request'], ['speed', 'Speed (pixels per second)', 120]],
   greeting: [['text', 'Text ({name} = TikTok name)', 'Halo, {name}!'], ['delay_sec', 'Wait after join (s)', 3], ['duration_sec', 'Duration (s)', 4]],
   likes: [['label', 'Label', 'Likes']], viewers: [['label', 'Label', 'Viewers']],
-  queue: [['max_items', 'Max items', 5]], player: [], nowplaying: [],
+  queue: [['max_items', 'Max items', 5], ['show_done', 'Tampilkan yang sudah selesai', false], ['max_done', 'Jumlah selesai ditampilkan', 3]], player: [], nowplaying: [],
   donation: [['duration_sec', 'Duration (s)', 7], ['min_amount', 'Minimum amount (Rp)', 0], ['show_message', 'Show message (true/false)', 'true']],
   goal: [['kind', 'Count (donation/coins/follows/likes)', 'donation'], ['target', 'Target', 100000], ['label', 'Label', 'Target']],
   leaderboard: [['kind', 'Rank by (donation/coins/likes)', 'donation'], ['max_items', 'Max items', 5], ['label', 'Label', '']]
@@ -98,8 +98,9 @@ function inspector() {
     return label;
   }));
   $('wsettings').replaceChildren(...(w ? SETTINGS[w.type] : []).map(([k, text, def]) => {
-    const input = el('input', { value: w.settings[k] ?? def });
-    input.onchange = () => { w.settings[k] = input.value; changed(); };
+    const check = typeof def === 'boolean';
+    const input = el('input', check ? { type: 'checkbox', checked: String(w.settings[k] ?? def) === 'true' } : { value: w.settings[k] ?? def });
+    input.onchange = () => { w.settings[k] = check ? input.checked : input.value; changed(); };
     const label = el('label', { textContent: text });
     label.append(input);
     return label;

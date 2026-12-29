@@ -38,7 +38,7 @@ Viewers type `!play <name>`; `!cancel` removes their request. By default request
 2. Keep **Play requests with** on **Built-in YouTube player** and save.
 3. **I approve each request** is on by default, so approve requests on the same page, or untick it to let them start by themselves.
 
-The queue plays in order. A song that is not found or is already queued is dropped with a notice. A video that does not allow embedding, fails, or does not start within 25 seconds is skipped. If the player is not open, requests wait in the queue.
+The **Queue** widget (hidden by default) tags each song **Proses** (playing), **Menunggu** (waiting) or, with **Tampilkan yang sudah selesai** ticked, **Selesai**. A **Cooldown** tag counts down until that viewer may request again. The queue plays in order. A song that is not found or is already queued is dropped with a notice. A video that does not allow embedding, fails, or does not start within 25 seconds is skipped. If the player is not open, requests wait in the queue.
 
 Limits:
 

@@ -28,6 +28,9 @@ const THEMES = {
 .now-playing .music-lyric{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.75em;line-height:1.2;padding-top:0}
 .music-lyric{clear:both;padding-top:2px;text-align:center;font-size:.75em;line-height:1.2}
 .music-queue ol{margin:6px 0 0;padding-left:1.4em}
+.queue-tag{display:inline-block;font-size:.7em;padding:0 .5em;border:1px solid currentColor;border-radius:4px;opacity:.85}
+.queue-tag.playing{color:#9fd6a8}.queue-tag.waiting{color:#d9cfa8}.queue-tag.done{color:#a9b4bd}.queue-tag.cooldown{color:#9cc4e4}
+.queue-done{opacity:.65}
 .donation-notification{background:rgba(14,16,20,.9);border-left:6px solid #f2b84b;border-radius:6px;padding:14px 18px}
 .donation-amount{font-weight:700;color:#f2b84b}
 .donation-message{overflow-wrap:anywhere}
@@ -153,9 +156,24 @@ function render(item) {
     body.replaceChildren(box);
   } else if (type === 'queue') {
     const box = el('div', 'music-queue'), ol = el('ol');
-    for (const s of music.queue.slice(0, Number(opt(w, 'max_items', 5)))) ol.append(el('li', '', `${s.title} (${s.user})`));
+    const max = Number(opt(w, 'max_items', 5)) || 5;
+    const done = String(opt(w, 'show_done', false)) === 'true' ? (music.done || []).slice(0, Number(opt(w, 'max_done', 3)) || 3) : [];
+    const add = (s, state, label) => {
+      const li = el('li', `queue-${state}`, `${s.title} (${s.user}) `);
+      li.append(el('span', `queue-tag ${state}`, label));
+      if (s.cooldown_until * 1000 > Date.now()) {
+        const tag = el('span', 'queue-tag cooldown');
+        tag.dataset.until = s.cooldown_until;
+        li.append(' ', tag);
+        tick(tag);
+      }
+      ol.append(li);
+    };
+    if (music.now) add(music.now, 'playing', 'Proses');
+    for (const s of music.queue.slice(0, max)) add(s, 'waiting', 'Menunggu');
+    for (const s of done) add(s, 'done', 'Selesai');
     box.append(el('div', 'muted', 'Song requests'), ol);
-    if (!music.queue.length) box.append(el('div', 'muted', 'No requests yet'));
+    if (!ol.children.length) box.append(el('div', 'muted', 'No requests yet'));
     body.replaceChildren(box);
   }
 }
@@ -223,6 +241,16 @@ function live(ev) {
       alert(item, el('div', 'follow-notification', `${ev.user} followed`));
   }
 }
+
+// Counts a cooldown tag down and removes it once the viewer may request again.
+function tick(tag) {
+  const left = Math.ceil(tag.dataset.until - Date.now() / 1000);
+  if (left > 0) tag.textContent = `Cooldown ${left}s`;
+  else tag.remove();
+}
+setInterval(() => {
+  for (const i of widgets.values()) if (i.type === 'queue') i.body.querySelectorAll('.queue-tag.cooldown').forEach(tick);
+}, 1000);
 
 function refresh(type) { for (const i of widgets.values()) if (type.includes(i.type)) render(i); }
 
