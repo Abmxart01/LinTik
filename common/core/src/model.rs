@@ -46,7 +46,7 @@ impl Default for Widget {
     }
 }
 
-pub const WIDGET_TYPES: &[&str] = &["chat", "gift", "follow", "likes", "viewers", "player", "queue", "nowplaying", "donation", "goal", "leaderboard", "greeting"];
+pub const WIDGET_TYPES: &[&str] = &["chat", "gift", "follow", "likes", "viewers", "player", "queue", "nowplaying", "donation", "goal", "leaderboard", "greeting", "ticker"];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]

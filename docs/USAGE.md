@@ -74,6 +74,10 @@ A **Top likes** box (the three viewers who liked most since connecting) is on th
 
 The **now playing** and **music player** overlay widgets show the song's cover, and one lyric line at a time when [LRCLIB](https://lrclib.net) has time-stamped lyrics with the same name and length. Many songs have none. This works with the built-in player and Aeri, not with local files. The song title is sent to lrclib.net. Lyrics are copyrighted, so showing them on a LIVE is your responsibility.
 
+## Running text
+
+Add the **ticker** widget in the overlay editor. Set its **Running text** and **Speed**, resize it, then save.
+
 ## Audio
 
 **Clear voice:** choose your microphone and press **Make my voice clear**. LinTik adds OBS filters for noise removal, noise gate, voice EQ, compressor and limiter. **Remove** takes them away again. Pressing the button again resets them. The filters cannot repair distortion made before OBS: if your voice already crackles, lower the microphone level in your system settings. If quiet words get cut off, lower the thresholds of **LinTik Noise Gate** in the source's filters.

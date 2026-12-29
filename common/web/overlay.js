@@ -20,6 +20,9 @@ const THEMES = {
 .follow-notification,.greeting{border-left-color:#7fd4c1}
 .viewer-counter,.like-counter{display:inline-block;background:rgba(14,16,20,.72);border-radius:6px;padding:10px 16px;font-weight:700}
 .now-playing,.music-player,.music-queue{background:rgba(14,16,20,.78);border-radius:6px;padding:12px 16px}
+.ticker{overflow:hidden;white-space:nowrap;background:rgba(14,16,20,.78);border-radius:6px;padding:8px 0}
+.ticker-text{display:inline-block;padding-left:100%;animation:ticker linear infinite}
+@keyframes ticker{to{transform:translateX(-100%)}}
 .music-cover{float:left;width:96px;height:54px;object-fit:cover;border-radius:4px;margin-right:12px}
 .now-playing,.music-player{padding-top:8px;padding-bottom:8px}
 .now-playing .music-lyric{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.75em;line-height:1.2;padding-top:0}
@@ -124,6 +127,13 @@ function render(item) {
       if (lyric) box.append(el('div', 'music-lyric', lyric));
     }
     body.replaceChildren(box);
+  } else if (type === 'ticker') {
+    const box = el('div', 'ticker'), text = el('span', 'ticker-text', String(opt(w, 'text', 'Selamat datang di LIVE! Ketik !play judul lagu untuk request')));
+    box.append(text);
+    body.replaceChildren(box);
+    // The same speed whatever the length of the text.
+    const speed = Math.max(20, Number(opt(w, 'speed', 120)) || 120);
+    text.style.animationDuration = Math.max(1, text.offsetWidth / speed) + 's';
   } else if (type === 'goal') {
     const kind = opt(w, 'kind', 'donation');
     const have = kind === 'likes' ? stats.likes : session[kind === 'donation' ? 'rupiah' : kind] ?? 0;

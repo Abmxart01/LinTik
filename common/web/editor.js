@@ -3,11 +3,12 @@
 const $ = id => document.getElementById(id);
 const token = location.hash.slice(1) || sessionStorage.getItem('lintik-token') || '';
 if (location.hash) { sessionStorage.setItem('lintik-token', token); history.replaceState(null, '', '/editor'); }
-const TYPES = ['chat', 'gift', 'follow', 'likes', 'viewers', 'player', 'queue', 'nowplaying', 'donation', 'goal', 'leaderboard', 'greeting'];
+const TYPES = ['chat', 'gift', 'follow', 'likes', 'viewers', 'player', 'queue', 'nowplaying', 'donation', 'goal', 'leaderboard', 'greeting', 'ticker'];
 const SETTINGS = {
   chat: [['max_messages', 'Max messages', 12], ['ttl_sec', 'Hide after (s, 0 = never)', 0], ['show_gifts', 'Show gifts (true/false)', 'true'], ['show_avatar', 'Show avatar (true/false)', 'true']],
   gift: [['duration_sec', 'Duration (s)', 5], ['min_coins', 'Minimum coins', 0]],
   follow: [['duration_sec', 'Duration (s)', 5]],
+  ticker: [['text', 'Running text', 'Selamat datang di LIVE! Ketik !play judul lagu untuk request'], ['speed', 'Speed (pixels per second)', 120]],
   greeting: [['text', 'Text ({name} = TikTok name)', 'Halo, {name}!'], ['delay_sec', 'Wait after join (s)', 3], ['duration_sec', 'Duration (s)', 4]],
   likes: [['label', 'Label', 'Likes']], viewers: [['label', 'Label', 'Viewers']],
   queue: [['max_items', 'Max items', 5]], player: [], nowplaying: [],
