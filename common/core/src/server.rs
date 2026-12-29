@@ -106,7 +106,7 @@ fn reply_json(s: &mut TcpStream, status: &str, v: Value) -> std::io::Result<()> 
 
 fn overlay_state() -> Value {
     let s = state::lock();
-    json!({ "overlay": s.settings.overlay, "music": s.music.public_view(),
+    json!({ "overlay": s.settings.overlay, "music": s.music.public_view(), "lyric": crate::lyrics::line(),
         "stats": { "viewers": s.viewers, "likes": s.likes }, "session": s.session.view() })
 }
 
@@ -162,6 +162,16 @@ fn handle(mut stream: TcpStream, stopping: &AtomicBool) -> std::io::Result<()> {
             let v: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
             if let Some(id) = v["id"].as_u64() {
                 crate::player::done(id, v["ok"] == true);
+            }
+            reply_json(&mut stream, "200 OK", json!({}))
+        }
+        ("POST", "/api/player/position") if from_player && length <= 256 => {
+            reader.set_limit(length as u64);
+            let mut body = Vec::with_capacity(length);
+            reader.read_to_end(&mut body)?;
+            let v: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+            if let (Some(video), Some(at), Some(total)) = (v["video"].as_str(), v["time"].as_f64(), v["duration"].as_f64()) {
+                crate::lyrics::position(video, at, total);
             }
             reply_json(&mut stream, "200 OK", json!({}))
         }
@@ -241,6 +251,7 @@ mod tests {
 
     #[test]
     fn enforces_host_and_token_and_shuts_down() {
+        let _guard = state::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         state::lock().settings.token = "secret-token-000000".into();
         let p = start(47890).unwrap();
         assert!(request(p, "GET /overlay HTTP/1.1\r\nHost: 127.0.0.1:{p}\r\n\r\n").starts_with("HTTP/1.1 200"));

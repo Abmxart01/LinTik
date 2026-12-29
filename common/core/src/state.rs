@@ -200,6 +200,7 @@ pub fn dispatch(c: Value) -> Result<Value, String> {
         }
         "server_start" => {
             crate::player::start();
+            crate::lyrics::start();
             crate::aeri::start();
             let donation = lock().settings.donation.clone();
             // A busy webhook port must not stop the overlay server.
@@ -211,6 +212,7 @@ pub fn dispatch(c: Value) -> Result<Value, String> {
         }
         "server_stop" => {
             crate::player::stop();
+            crate::lyrics::stop();
             crate::aeri::stop();
             crate::listen::stop();
             donate::stop();

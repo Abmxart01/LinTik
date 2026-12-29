@@ -20,6 +20,10 @@ const THEMES = {
 .follow-notification,.greeting{border-left-color:#7fd4c1}
 .viewer-counter,.like-counter{display:inline-block;background:rgba(14,16,20,.72);border-radius:6px;padding:10px 16px;font-weight:700}
 .now-playing,.music-player,.music-queue{background:rgba(14,16,20,.78);border-radius:6px;padding:12px 16px}
+.music-cover{float:left;width:96px;height:54px;object-fit:cover;border-radius:4px;margin-right:12px}
+.now-playing,.music-player{padding-top:8px;padding-bottom:8px}
+.now-playing .music-lyric{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.75em;line-height:1.2;padding-top:0}
+.music-lyric{clear:both;padding-top:2px;text-align:center;font-size:.75em;line-height:1.2}
 .music-queue ol{margin:6px 0 0;padding-left:1.4em}
 .donation-notification{background:rgba(14,16,20,.9);border-left:6px solid #f2b84b;border-radius:6px;padding:14px 18px}
 .donation-amount{font-weight:700;color:#f2b84b}
@@ -45,6 +49,7 @@ const THEMES = {
 
 let config, profile, music = { queue: [], now: null }, stats = { viewers: 0, likes: 0 };
 let session = { rupiah: 0, coins: 0, follows: 0, top_rupiah: [], top_coins: [], top_likes: [] };
+let lyric = ''; // the line being sung
 const widgets = new Map();
 
 function el(tag, cls, text) {
@@ -107,6 +112,17 @@ function render(item) {
     box.append(el('div', 'muted', idle ? 'Music' : music.paused ? 'Paused' : 'Now playing'),
       el('div', 'music-title', music.now?.title ?? (idle ? 'No song playing' : 'Song title')));
     if (type === 'player') box.append(el('div', 'muted', music.now && music.now.user !== 'Aeri' ? `Requested by ${music.now.user}` : ''));
+    const video = !idle && music.now?.video;
+    if (video && /^[\w-]{6,20}$/.test(video)) {
+      // Kept between redraws so the picture does not flash on every lyric line.
+      if (item.cover?.dataset.video !== video) {
+        item.cover = el('img', 'music-cover');
+        item.cover.dataset.video = video;
+        item.cover.src = `https://i.ytimg.com/vi/${video}/mqdefault.jpg`;
+      }
+      box.prepend(item.cover);
+      if (lyric) box.append(el('div', 'music-lyric', lyric));
+    }
     body.replaceChildren(box);
   } else if (type === 'goal') {
     const kind = opt(w, 'kind', 'donation');
@@ -202,7 +218,7 @@ function refresh(type) { for (const i of widgets.values()) if (type.includes(i.t
 
 async function load() {
   const s = await (await fetch('/api/state', { cache: 'no-store' })).json();
-  config = s.overlay; music = s.music; stats = s.stats; session = s.session;
+  config = s.overlay; music = s.music; stats = s.stats; session = s.session; lyric = s.lyric ?? '';
   build();
 }
 
@@ -224,6 +240,7 @@ src.addEventListener('notice', e => {
   if (/\bAeri\b/.test(text)) return;
   for (const item of widgets.values()) if (item.type === 'chat') chatLine(item, { kind: 'notice', user: 'Music', text, avatar: '' });
 });
+src.addEventListener('lyric', e => { lyric = JSON.parse(e.data).text; refresh(['nowplaying', 'player']); });
 src.addEventListener('music', e => { music = JSON.parse(e.data); refresh(['nowplaying', 'player', 'queue']); });
 src.addEventListener('stats', e => { stats = JSON.parse(e.data); refresh(['viewers', 'likes', 'goal']); });
 src.addEventListener('session', e => { session = JSON.parse(e.data); refresh(['goal', 'leaderboard']); });

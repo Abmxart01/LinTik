@@ -8,6 +8,7 @@ let state = -1;    // YouTube player state: 0 ended, 1 playing, 2 paused
 let heard = false; // the embed has answered
 let stuckSince = 0;
 let report = null; // result still to be delivered to the engine
+let clock = { time: 0, duration: 0 }; // for the lyrics on the overlay
 
 function send(message) {
   if (frame && frame.contentWindow) frame.contentWindow.postMessage(JSON.stringify(message), YT);
@@ -21,6 +22,7 @@ function finish(ok) {
 function load(next) {
   if (frame) frame.remove();
   frame = null; song = null; state = -1; heard = false;
+  clock = { time: 0, duration: 0 };
   if (!next || !/^[\w-]{6,20}$/.test(next.video)) return;
   song = { id: next.id, video: next.video, paused: next.paused, reported: false };
   stuckSince = Date.now();
@@ -41,6 +43,8 @@ addEventListener('message', e => {
     send({ event: 'command', func: 'addEventListener', args: ['onError'] });
   }
   if (data.event === 'onError') { finish(false); return; }
+  if (typeof data.info?.currentTime === 'number') clock.time = data.info.currentTime;
+  if (typeof data.info?.duration === 'number') clock.duration = data.info.duration;
   const next = data.event === 'onStateChange' ? data.info : data.info && data.info.playerState;
   if (typeof next !== 'number') return;
   state = next;
@@ -57,6 +61,10 @@ async function tick() {
     if (now.id === null) { if (song) load(null); return; }
     if (!song || song.id !== now.id) { load(now); return; }
     song.paused = now.paused;
+    if (clock.duration > 0) {
+      const at = { video: song.video, time: clock.time, duration: clock.duration };
+      await fetch('/api/player/position', { method: 'POST', headers: { 'X-LinTik-Player': '1' }, body: JSON.stringify(at) });
+    }
     if (!heard) send({ event: 'listening', id: 1, channel: 'widget' });
     else if (song.paused && (state === 1 || state === 3)) command('pauseVideo');
     else if (!song.paused && state === 2) command('playVideo');

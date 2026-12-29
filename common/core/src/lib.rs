@@ -5,6 +5,7 @@ pub mod css;
 pub mod donate;
 pub mod ffi;
 pub mod listen;
+mod lyrics;
 pub mod model;
 pub mod music;
 mod player;

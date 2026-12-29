@@ -77,7 +77,7 @@ void Hub::destroy()
 
 Hub::Hub()
 {
-    pollTimer_.setInterval(350);
+    pollTimer_.setInterval(150);
     playerTimer_.setInterval(400);
     retryTimer_.setSingleShot(true);
     connect(&pollTimer_, &QTimer::timeout, this, &Hub::poll);
@@ -258,6 +258,11 @@ void Hub::poll()
 
 void Hub::append(const QJsonObject &event)
 {
+    // A connection that keeps retrying repeats itself; say each thing once.
+    const auto text = [](const QJsonObject &o) { return o.value(QStringLiteral("text")).toString(); };
+    const auto isSystem = [](const QJsonObject &o) { return o.value(QStringLiteral("kind")).toString() == QStringLiteral("system"); };
+    if (isSystem(event) && !history_.empty() && isSystem(history_.back()) && text(history_.back()) == text(event))
+        return;
     QJsonObject e = event;
     e.insert(QStringLiteral("time"), QDateTime::currentDateTime().toString(QStringLiteral("HH:mm")));
     history_.push_back(e);

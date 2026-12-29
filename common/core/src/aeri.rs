@@ -153,6 +153,8 @@ impl Player {
         let (title, artist) = (text("title"), text("artist"));
         let Some(video) = current.filter(|_| !title.is_empty()) else { return show(None, false) };
         let title = if artist.is_empty() { title } else { format!("{title} - {artist}") };
+        let seconds = |key: &str| self.snapshot[key].as_f64().unwrap_or(0.0);
+        crate::lyrics::position(video, seconds("position"), seconds("duration"));
         let user = self.requested.iter().rev().find(|(v, _)| v == video).map_or("Aeri", |(_, u)| u);
         show(Some((video, &title, user)), self.snapshot["playing"] != true);
     }

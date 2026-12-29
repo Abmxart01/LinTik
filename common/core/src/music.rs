@@ -336,7 +336,15 @@ impl Music {
     /// Viewer-safe view: titles and names only, never file paths or unapproved requests.
     pub fn public_view(&self) -> serde_json::Value {
         let item = |r: &Request| serde_json::json!({ "title": r.track.title, "user": r.user });
-        serde_json::json!({ "now": self.now.as_ref().map(item), "paused": self.paused,
+        // The video id lets the overlay show the song's cover.
+        let now = self.now.as_ref().map(|r| {
+            let mut now = item(r);
+            if let Some(video) = r.track.uri.strip_prefix(VIDEO).or_else(|| r.track.uri.strip_prefix(MIRROR)) {
+                now["video"] = video.into();
+            }
+            now
+        });
+        serde_json::json!({ "now": now, "paused": self.paused,
             "queue": self.queue.iter().filter(|r| r.approved).map(item).collect::<Vec<_>>() })
     }
 }
