@@ -76,7 +76,7 @@ The **now playing** and **music player** overlay widgets show the song's cover, 
 
 ## Running text
 
-Add the **ticker** widget in the overlay editor. Set its **Running text** and **Speed**, resize it, then save.
+A **ticker** bar is added to each layout once. If you imported a layout without one, add the **ticker** widget in the overlay editor. Set its **Running text** and **Speed**, then save.
 
 ## Audio
 

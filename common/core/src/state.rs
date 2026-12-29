@@ -21,6 +21,8 @@ pub struct Settings {
     pub ui: Value,
     /// Set once the top likes box has been offered, so deleting it sticks.
     pub toplikes_added: bool,
+    /// The same, for the running text bar.
+    pub ticker_added: bool,
     pub port: u16,
     pub token: String,
 }
@@ -96,6 +98,10 @@ pub fn load_file(path: &Path) -> Settings {
     if !s.toplikes_added {
         s.overlay.add_top_likes();
         s.toplikes_added = true;
+    }
+    if !s.ticker_added {
+        s.overlay.add_ticker();
+        s.ticker_added = true;
     }
     // Without a music folder every request would answer "song not found".
     if s.music.source == "library" && s.music.library_dir.trim().is_empty() {
@@ -439,6 +445,7 @@ mod load_tests {
         let boxes = |s: &super::Settings| s.overlay.profiles["default"].widgets.iter().filter(|w| w.id == "toplikes").count();
         let mut first = super::load_file(&path);
         assert_eq!(boxes(&first), 1);
+        assert_eq!(first.overlay.profiles["default"].widgets.iter().filter(|w| w.kind == "ticker" && w.visible).count(), 1);
         assert!(first.overlay.validate().is_ok());
         // Removed by the streamer: it must stay removed.
         first.overlay.profiles.get_mut("default").unwrap().widgets.retain(|w| w.id != "toplikes");

@@ -94,6 +94,17 @@ pub struct OverlayConfig {
 }
 
 impl OverlayConfig {
+    /// Puts a running text bar on every layout that has none.
+    pub fn add_ticker(&mut self) {
+        for profile in self.profiles.values_mut() {
+            if profile.widgets.iter().any(|w| w.kind == "ticker" || w.id == "ticker") {
+                continue;
+            }
+            let (w, h) = (profile.width, 70);
+            profile.widgets.push(Widget { id: "ticker".into(), kind: "ticker".into(), x: 0, y: 250, w, h, z: 2, ..Widget::default() });
+        }
+    }
+
     /// Puts a top likes box on every layout that has none.
     pub fn add_top_likes(&mut self) {
         for profile in self.profiles.values_mut() {
