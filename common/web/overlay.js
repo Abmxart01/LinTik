@@ -201,11 +201,13 @@ function chatLine(item, ev) {
 }
 
 // Alerts play one at a time; the backlog is bounded so a gift flood cannot pile up.
+// A backlog plays faster, so a gift shows up close to when it was sent.
 function alertNext(item) {
   if (item.timer || !item.pending.length) return;
   item.body.replaceChildren(item.pending.shift());
+  const seconds = Math.max(1, Number(opt(item.w, 'duration_sec', 5)));
   item.timer = setTimeout(() => { item.timer = 0; item.body.replaceChildren(); alertNext(item); },
-    Math.max(1, Number(opt(item.w, 'duration_sec', 5))) * 1000);
+    (item.pending.length ? Math.min(seconds, 2) : seconds) * 1000);
 }
 function alert(item, node) {
   if (item.pending.length >= 20) item.pending.shift();
@@ -254,10 +256,27 @@ setInterval(() => {
 
 function refresh(type) { for (const i of widgets.values()) if (type.includes(i.type)) render(i); }
 
+// Messages that arrive while the state is being fetched wait here, so none is
+// lost or overwritten by the older state.
+let held = null, stale = false;
 async function load() {
-  const s = await (await fetch('/api/state', { cache: 'no-store' })).json();
-  config = s.overlay; music = s.music; stats = s.stats; session = s.session; lyric = s.lyric ?? '';
-  build();
+  if (held) { stale = true; return; }
+  held = [];
+  do {
+    stale = false;
+    try {
+      const s = await (await fetch('/api/state', { cache: 'no-store' })).json();
+      config = s.overlay; music = s.music; stats = s.stats; session = s.session; lyric = s.lyric ?? '';
+      build();
+    } catch (e) {
+      console.error(e);
+      stale = true;
+      await new Promise(done => setTimeout(done, 500));
+    }
+  } while (stale);
+  const waiting = held;
+  held = null;
+  waiting.forEach(receive);
 }
 
 if (editing) {
@@ -269,19 +288,30 @@ if (editing) {
   });
 }
 
-const src = new EventSource('/events');
-src.onopen = () => load().then(() => editing && parent.postMessage({ ready: true }, location.origin));
-src.addEventListener('live', e => live(JSON.parse(e.data)));
-src.addEventListener('notice', e => {
-  const { text } = JSON.parse(e.data);
-  // Which app plays the music is the streamer's business, not the viewers'.
-  if (/\bAeri\b/.test(text)) return;
-  for (const item of widgets.values()) if (item.type === 'chat') chatLine(item, { kind: 'notice', user: 'Music', text, avatar: '' });
-});
-src.addEventListener('lyric', e => { lyric = JSON.parse(e.data).text; refresh(['nowplaying', 'player']); });
-src.addEventListener('music', e => { music = JSON.parse(e.data); refresh(['nowplaying', 'player', 'queue']); });
-src.addEventListener('stats', e => { stats = JSON.parse(e.data); refresh(['viewers', 'likes', 'goal']); });
-src.addEventListener('session', e => { session = JSON.parse(e.data); refresh(['goal', 'leaderboard']); });
-src.addEventListener('config', () => { if (!editing) load(); });
-src.addEventListener('reset', () => { for (const i of widgets.values()) { clearTimeout(i.timer); i.timer = 0; i.pending = []; i.body.replaceChildren(); render(i); } load(); });
+const handlers = {
+  live,
+  notice({ text }) {
+    // Which app plays the music is the streamer's business, not the viewers'.
+    if (/\bAeri\b/.test(text)) return;
+    for (const item of widgets.values()) if (item.type === 'chat') chatLine(item, { kind: 'notice', user: 'Music', text, avatar: '' });
+  },
+  lyric(data) { lyric = data.text; refresh(['nowplaying', 'player']); },
+  music(data) { music = data; refresh(['nowplaying', 'player', 'queue']); },
+  stats(data) { stats = data; refresh(['viewers', 'likes', 'goal']); },
+  session(data) { session = data; refresh(['goal', 'leaderboard']); },
+  config() { if (!editing) load(); },
+  reset() { for (const i of widgets.values()) { clearTimeout(i.timer); i.timer = 0; i.pending = []; i.body.replaceChildren(); render(i); } load(); }
+};
+
+function receive(message) {
+  if (held) held.push(message);
+  else handlers[message.event]?.(message.data);
+}
+
+(function connect() {
+  const socket = new WebSocket(`ws://${location.host}/events`);
+  socket.onopen = () => load().then(() => editing && parent.postMessage({ ready: true }, location.origin));
+  socket.onmessage = m => receive(JSON.parse(m.data));
+  socket.onclose = () => setTimeout(connect, 500);
+})();
 })();
