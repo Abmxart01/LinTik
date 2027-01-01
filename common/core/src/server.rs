@@ -13,6 +13,7 @@ use tungstenite::{handshake::derive_accept_key, protocol::Role, Message, WebSock
 
 const MAX_CONNECTIONS: usize = 128;
 const MAX_BODY: usize = 2 * 1024 * 1024;
+const MAX_IMAGE: usize = 5 * 1024 * 1024;
 const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline' 'self' https:; \
 img-src data: https: 'self'; font-src data: https:; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; frame-src 'self'; base-uri 'none'; form-action 'none'";
 
@@ -179,6 +180,26 @@ fn handle(mut stream: TcpStream, stopping: &AtomicBool) -> std::io::Result<()> {
             }
             reply_json(&mut stream, "200 OK", json!({}))
         }
+        ("GET", p) if p.starts_with("/media/") => match read_image(&p["/media/".len()..]) {
+            Some((ctype, data)) => respond(&mut stream, "200 OK", ctype, &data),
+            None => respond(&mut stream, "404 Not Found", "text/plain", b"not found"),
+        },
+        ("POST", "/api/media") => {
+            let expected = state::lock().settings.token.clone();
+            if expected.is_empty() || token != expected {
+                return reply_json(&mut stream, "401 Unauthorized", json!({ "error": "Open the editor from LinTik to get write access." }));
+            }
+            if length > MAX_IMAGE {
+                return reply_json(&mut stream, "413 Payload Too Large", json!({ "error": "Image is larger than 5 MB" }));
+            }
+            reader.set_limit(length as u64);
+            let mut body = Vec::with_capacity(length);
+            reader.read_to_end(&mut body)?;
+            match save_image(&body) {
+                Ok(url) => reply_json(&mut stream, "200 OK", json!({ "url": url })),
+                Err(e) => reply_json(&mut stream, "400 Bad Request", json!({ "error": e })),
+            }
+        }
         ("GET", "/api/state") => reply_json(&mut stream, "200 OK", overlay_state()),
         // WebSockets are not covered by CORS: only our own pages may listen.
         ("GET", "/events") if !ws_key.is_empty() && origin == format!("http://{host}") => events(stream, &ws_key, stopping),
@@ -219,6 +240,39 @@ fn handle(mut stream: TcpStream, stopping: &AtomicBool) -> std::io::Result<()> {
         }
         _ => respond(&mut stream, "404 Not Found", "text/plain", b"not found"),
     }
+}
+
+/// Uploaded alert images live next to the settings file.
+fn media_dir() -> Option<std::path::PathBuf> {
+    state::lock().path.parent().filter(|d| !d.as_os_str().is_empty()).map(|d| d.join("media"))
+}
+
+const IMAGE_TYPES: [(&str, &str); 4] = [("png", "image/png"), ("jpg", "image/jpeg"), ("gif", "image/gif"), ("webp", "image/webp")];
+
+/// The type comes from the file's first bytes, never from its name.
+fn save_image(data: &[u8]) -> Result<String, String> {
+    let ext = match data {
+        [0x89, b'P', b'N', b'G', ..] => "png",
+        [0xff, 0xd8, 0xff, ..] => "jpg",
+        [b'G', b'I', b'F', b'8', ..] => "gif",
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => "webp",
+        _ => return Err("Only PNG, JPG, GIF or WEBP images".into()),
+    };
+    let dir = media_dir().ok_or("No settings folder to store the image in")?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let name = format!("{}.{ext}", state::random_token());
+    std::fs::write(dir.join(&name), data).map_err(|e| e.to_string())?;
+    Ok(format!("/media/{name}"))
+}
+
+/// Serves only the names `save_image` makes, so no path can leave the folder.
+fn read_image(name: &str) -> Option<(&'static str, Vec<u8>)> {
+    let (stem, ext) = name.split_once('.')?;
+    if stem.is_empty() || !stem.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let (_, ctype) = IMAGE_TYPES.iter().find(|(e, _)| *e == ext)?;
+    std::fs::read(media_dir()?.join(name)).ok().map(|d| (*ctype, d))
 }
 
 /// A WebSocket, not server-sent events: the browser in OBS allows only six HTTP
@@ -292,6 +346,16 @@ mod tests {
         for ws in &mut sockets {
             assert!(ws.read().unwrap().to_text().unwrap().contains("follow"));
         }
+        let dir = std::env::temp_dir().join(format!("lintik-media-{}", std::process::id()));
+        state::lock().path = dir.join("lintik.json");
+        let upload = |body: &str| request(p, &format!("POST /api/media HTTP/1.1\r\nHost: localhost:{{p}}\r\nX-LinTik-Token: secret-token-000000\r\nContent-Length: {}\r\n\r\n{body}", body.len()));
+        assert!(upload("<svg/>").starts_with("HTTP/1.1 400"));
+        let saved = upload("GIF89a-test");
+        let url = &saved[saved.find("/media/").unwrap()..saved.find(".gif").unwrap() + 4];
+        assert!(request(p, &format!("GET {url} HTTP/1.1\r\nHost: localhost:{{p}}\r\n\r\n")).ends_with("GIF89a-test"));
+        assert!(request(p, "GET /media/../lintik.json HTTP/1.1\r\nHost: localhost:{p}\r\n\r\n").starts_with("HTTP/1.1 404"));
+        state::lock().path = Default::default();
+        std::fs::remove_dir_all(dir).ok();
         stop();
         assert_eq!(port(), 0);
         assert!(TcpStream::connect(("127.0.0.1", p)).is_err());

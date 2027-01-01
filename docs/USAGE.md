@@ -112,3 +112,7 @@ Add the `goal`, `leaderboard` and `donation` widgets in the overlay editor if yo
 TikTok has no public API for these events; LinTik reads the same web LIVE feed TikLite uses. Events the feed does not deliver cannot trigger anything. Use the test buttons to try alerts and rules. Sending chat messages back is not supported, so request replies appear in the overlay and HUD.
 
 The TikLite update check is disabled in LinTik.
+
+## Alert pictures
+
+In the overlay editor, select a **gift**, **donation** or **follow** widget and choose **Gambar notifikasi** (PNG, JPG, GIF or WEBP, up to 5 MB), then save. Make the widget tall enough for the picture. Untick **Tampilkan teks di bawah gambar** to show the picture alone. Pictures are stored in a `media` folder next to the LinTik settings; **Export** does not include them.

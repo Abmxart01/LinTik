@@ -47,7 +47,7 @@ pub fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
-fn random_token() -> String {
+pub(crate) fn random_token() -> String {
     use rand::Rng;
     let mut r = rand::thread_rng();
     (0..32).map(|_| format!("{:x}", r.gen_range(0..16u8))).collect()

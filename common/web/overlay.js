@@ -20,6 +20,8 @@ const THEMES = {
 .follow-notification,.greeting{border-left-color:#7fd4c1}
 .viewer-counter,.like-counter{display:inline-block;background:rgba(14,16,20,.72);border-radius:6px;padding:10px 16px;font-weight:700}
 .now-playing,.music-player,.music-queue{background:rgba(14,16,20,.78);border-radius:6px;padding:12px 16px}
+.alert-box{display:flex;flex-direction:column;height:100%}
+.alert-image{flex:1;min-height:0;width:100%;object-fit:contain}
 .ticker{overflow:hidden;white-space:nowrap;background:rgba(14,16,20,.78);border-radius:6px;padding:8px 0}
 .ticker-text{display:inline-block;padding-left:100%;animation:ticker linear infinite}
 @keyframes ticker{to{transform:translateX(-100%)}}
@@ -209,6 +211,17 @@ function alertNext(item) {
   item.timer = setTimeout(() => { item.timer = 0; item.body.replaceChildren(); alertNext(item); },
     (item.pending.length ? Math.min(seconds, 2) : seconds) * 1000);
 }
+// Puts the streamer's own picture above the alert text, or shows it alone.
+function withImage(item, node) {
+  const url = String(opt(item.w, 'image', ''));
+  if (!/^\/media\/[0-9a-f]+\.(png|jpg|gif|webp)$/.test(url)) return node;
+  const box = el('div', 'alert-box'), img = el('img', 'alert-image');
+  img.src = url;
+  box.append(img);
+  if (String(opt(item.w, 'show_text', true)) !== 'false') box.append(node);
+  return box;
+}
+
 function alert(item, node) {
   if (item.pending.length >= 20) item.pending.shift();
   item.pending.push(node);
@@ -232,15 +245,15 @@ function live(ev) {
 
     if (item.type === 'chat' && (ev.kind === 'chat' || (ev.kind === 'gift' && String(opt(item.w, 'show_gifts', true)) !== 'false'))) chatLine(item, ev);
     else if (item.type === 'gift' && ev.kind === 'gift' && ev.value >= Number(opt(item.w, 'min_coins', 0)))
-      alert(item, el('div', 'gift-notification', `${ev.user} sent ${ev.text} x${ev.count}`));
+      alert(item, withImage(item, el('div', 'gift-notification', `${ev.user} sent ${ev.text} x${ev.count}`)));
     else if (item.type === 'donation' && ev.kind === 'donation' && ev.value >= Number(opt(item.w, 'min_amount', 0))) {
       const box = el('div', 'donation-notification');
       box.append(el('div', 'donation-name', ev.user), el('div', 'donation-amount', rupiah(ev.value)));
       if (ev.text && String(opt(item.w, 'show_message', true)) !== 'false') box.append(el('div', 'donation-message', ev.text));
-      alert(item, box);
+      alert(item, withImage(item, box));
     }
     else if (item.type === 'follow' && ev.kind === 'follow')
-      alert(item, el('div', 'follow-notification', `${ev.user} followed`));
+      alert(item, withImage(item, el('div', 'follow-notification', `${ev.user} followed`)));
   }
 }
 

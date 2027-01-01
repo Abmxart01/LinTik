@@ -4,15 +4,18 @@ const $ = id => document.getElementById(id);
 const token = location.hash.slice(1) || sessionStorage.getItem('lintik-token') || '';
 if (location.hash) { sessionStorage.setItem('lintik-token', token); history.replaceState(null, '', '/editor'); }
 const TYPES = ['chat', 'gift', 'follow', 'likes', 'viewers', 'player', 'queue', 'nowplaying', 'donation', 'goal', 'leaderboard', 'greeting', 'ticker'];
+// Marks a setting edited by uploading a picture.
+const IMAGE = Symbol('image');
+const IMAGE_SETTINGS = [['image', 'Gambar notifikasi (PNG, JPG, GIF, WEBP, maks 5 MB)', IMAGE], ['show_text', 'Tampilkan teks di bawah gambar', true]];
 const SETTINGS = {
   chat: [['max_messages', 'Max messages', 12], ['ttl_sec', 'Hide after (s, 0 = never)', 0], ['show_gifts', 'Show gifts (true/false)', 'true'], ['show_avatar', 'Show avatar (true/false)', 'true']],
-  gift: [['duration_sec', 'Duration (s)', 5], ['min_coins', 'Minimum coins', 0]],
-  follow: [['duration_sec', 'Duration (s)', 5]],
+  gift: [...IMAGE_SETTINGS, ['duration_sec', 'Duration (s)', 5], ['min_coins', 'Minimum coins', 0]],
+  follow: [...IMAGE_SETTINGS, ['duration_sec', 'Duration (s)', 5]],
   ticker: [['text', 'Running text', 'Selamat datang di LIVE! Ketik !play judul lagu untuk request'], ['speed', 'Speed (pixels per second)', 120]],
   greeting: [['text', 'Text ({name} = TikTok name)', 'Halo, {name}!'], ['delay_sec', 'Wait after join (s)', 3], ['duration_sec', 'Duration (s)', 4]],
   likes: [['label', 'Label', 'Likes']], viewers: [['label', 'Label', 'Viewers']],
   queue: [['max_items', 'Max items', 5], ['show_done', 'Tampilkan yang sudah selesai', false], ['max_done', 'Jumlah selesai ditampilkan', 3]], player: [], nowplaying: [],
-  donation: [['duration_sec', 'Duration (s)', 7], ['min_amount', 'Minimum amount (Rp)', 0], ['show_message', 'Show message (true/false)', 'true']],
+  donation: [...IMAGE_SETTINGS, ['duration_sec', 'Duration (s)', 7], ['min_amount', 'Minimum amount (Rp)', 0], ['show_message', 'Show message (true/false)', 'true']],
   goal: [['kind', 'Count (donation/coins/follows/likes)', 'donation'], ['target', 'Target', 100000], ['label', 'Label', 'Target']],
   leaderboard: [['kind', 'Rank by (donation/coins/likes)', 'donation'], ['max_items', 'Max items', 5], ['label', 'Label', '']]
 };
@@ -98,6 +101,7 @@ function inspector() {
     return label;
   }));
   $('wsettings').replaceChildren(...(w ? SETTINGS[w.type] : []).map(([k, text, def]) => {
+    if (def === IMAGE) return imageSetting(w, k, text);
     const check = typeof def === 'boolean';
     const input = el('input', check ? { type: 'checkbox', checked: String(w.settings[k] ?? def) === 'true' } : { value: w.settings[k] ?? def });
     input.onchange = () => { w.settings[k] = check ? input.checked : input.value; changed(); };
@@ -107,6 +111,28 @@ function inspector() {
   }));
   $('wurl').value = w ? `${location.origin}/overlay?profile=${encodeURIComponent(name)}&widget=${encodeURIComponent(w.id)}` : '';
   showCss();
+}
+
+function imageSetting(w, k, text) {
+  const pick = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp' });
+  pick.onchange = async () => {
+    const file = pick.files[0];
+    if (!file) return;
+    try {
+      const r = await fetch('/api/media', { method: 'POST', headers: { 'X-LinTik-Token': token }, body: file });
+      const out = await r.json();
+      if (!r.ok) throw new Error(out.error);
+      w.settings[k] = out.url; changed(); all();
+    } catch (e) { status(e.message, true); }
+  };
+  const label = el('label', { textContent: text });
+  label.append(pick);
+  if (w.settings[k]) {
+    const remove = el('button', { textContent: 'Hapus gambar' });
+    remove.onclick = () => { delete w.settings[k]; changed(); all(); };
+    label.append(el('img', { src: w.settings[k], width: 80 }), remove);
+  }
+  return label;
 }
 
 // --- CSS editor ---
