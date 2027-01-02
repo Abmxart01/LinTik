@@ -12,4 +12,4 @@ Plugin messages in the OBS log (Help > Log Files) start with `[lintik]`.
 | Chat does not connect | Sign in again, or set the chat username under Settings. The account must be live. |
 | Settings were reset | A damaged `lintik.json` is kept next to it with a `.corrupt` suffix; the previous good copy is `.bak`. |
 | HUD visible on stream | Display capture shows it. Use game or window capture, or put the HUD on another monitor. |
-| Cannot position the HUD on Wayland | Window placement depends on the compositor. Running OBS under X11/XWayland may help (untested). |
+| Cannot position the HUD on Wayland | Window placement and always-on-top depend on the compositor. Running OBS under X11/XWayland may help (untested). |

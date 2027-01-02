@@ -23,7 +23,7 @@ Custom CSS may load images, fonts and stylesheets over HTTPS. The overlay page c
 
 ## Streamer HUD
 
-The HUD is an ordinary desktop window with chat, gifts, follows, viewers and likes. It is never part of the overlay. It does not stay on top of other windows, pass mouse clicks through or hide from screen capture, because anti-cheat systems can flag windows that do. Put it on a second monitor. A show/hide hotkey is under OBS Settings > Hotkeys (search "LinTik").
+The HUD is an ordinary desktop window with chat, gifts, follows, viewers and likes. It is never part of the overlay. It never passes mouse clicks through or hides from screen capture. **Selalu di atas** keeps it over other windows, for one monitor; it is off by default because anti-cheat systems can flag windows over a game. The game must run windowed or borderless. A show/hide hotkey is under OBS Settings > Hotkeys (search "LinTik").
 
 No software can promise that a game's anti-cheat will accept it. Check the game's rules, and do not try a new tool on an account you cannot afford to lose. A display capture shows the HUD if it is on the captured monitor.
 

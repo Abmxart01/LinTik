@@ -85,6 +85,11 @@ void Hud::apply()
     applying_ = true;
     // An ordinary window on purpose: anti-cheat systems can flag windows that stay
     // on top of a game, pass clicks through or hide from capture.
+    // Off unless asked for: a window over a game may be flagged by its anti-cheat.
+    const Qt::WindowFlags flags = c.value(QStringLiteral("on_top")).toBool() ? Qt::Window | Qt::WindowStaysOnTopHint : Qt::WindowFlags(Qt::Window);
+    if (flags != windowFlags())
+        setWindowFlags(flags); // hides the window; shown again below
+
     QFont font = QGuiApplication::font();
     const QString family = c.value(QStringLiteral("font_family")).toString();
     if (!family.isEmpty())

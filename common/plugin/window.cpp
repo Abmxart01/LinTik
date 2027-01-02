@@ -895,6 +895,7 @@ QWidget *MainWindow::hudPage()
         return box;
     };
     auto *visible = toggle(QStringLiteral("Show HUD"), "visible", false);
+    toggle(QStringLiteral("Selalu di atas (berisiko dianggap cheat oleh anti-cheat game)"), "on_top", false);
     toggle(QStringLiteral("Viewer and like counts"), "show_stats", true);
     toggle(QStringLiteral("Comments"), "show_chat", true);
     toggle(QStringLiteral("Gifts"), "show_gifts", true);
@@ -921,7 +922,7 @@ QWidget *MainWindow::hudPage()
     number(QStringLiteral("Width"), "w", 220, 4000, 360);
     number(QStringLiteral("Height"), "h", 160, 4000, 480);
     l->addLayout(form);
-    l->addWidget(label(QStringLiteral("An ordinary window: it does not stay on top, pass clicks through or hide from screen capture. Put it on a second monitor. Assign hotkeys in OBS Settings > Hotkeys (search \"LinTik\")."), "hint"));
+    l->addWidget(label(QStringLiteral("An ordinary window unless \"Selalu di atas\" is ticked. It never passes clicks through or hides from screen capture. Assign hotkeys in OBS Settings > Hotkeys (search \"LinTik\")."), "hint"));
     l->addStretch();
 
     // Hotkeys change these too.
