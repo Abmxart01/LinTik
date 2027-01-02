@@ -888,20 +888,13 @@ QWidget *MainWindow::hudPage()
     QScrollArea *area = nullptr;
     QVBoxLayout *l = page(area, QStringLiteral("Streamer HUD"));
     l->addWidget(label(QStringLiteral("A private window for you. It is not an OBS source and is never part of the public overlay."), "hint"));
-    auto *note = label(QString(), "hint");
-
-    auto toggle = [this, l, note](const QString &text, const char *key, bool fallback) {
+    auto toggle = [this, l](const QString &text, const char *key, bool fallback) {
         auto *box = check(text, Hud::config().value(QString::fromLatin1(key)).toBool(fallback));
-        connect(box, &QCheckBox::toggled, this, [key, note](bool on) {
-            Hud::setValue(QString::fromLatin1(key), on);
-            note->setText(Hud::shared().captureNote());
-        });
+        connect(box, &QCheckBox::toggled, this, [key](bool on) { Hud::setValue(QString::fromLatin1(key), on); });
         l->addWidget(box);
         return box;
     };
     auto *visible = toggle(QStringLiteral("Show HUD"), "visible", false);
-    auto *through = toggle(QStringLiteral("Click-through (mouse passes to the game)"), "click_through", false);
-    toggle(QStringLiteral("Exclude from screen capture"), "capture_exclude", true);
     toggle(QStringLiteral("Viewer and like counts"), "show_stats", true);
     toggle(QStringLiteral("Comments"), "show_chat", true);
     toggle(QStringLiteral("Gifts"), "show_gifts", true);
@@ -923,22 +916,18 @@ QWidget *MainWindow::hudPage()
         form->addRow(text, s);
     };
     number(QStringLiteral("Font size"), "font_size", 8, 40, 12);
-    number(QStringLiteral("Background opacity (%)"), "opacity", 0, 100, 70);
     number(QStringLiteral("Position X"), "x", -16000, 16000, 40);
     number(QStringLiteral("Position Y"), "y", -16000, 16000, 80);
     number(QStringLiteral("Width"), "w", 220, 4000, 360);
     number(QStringLiteral("Height"), "h", 160, 4000, 480);
     l->addLayout(form);
-    l->addWidget(label(QStringLiteral("Drag the HUD to move it and use its corner to resize. Assign hotkeys in OBS Settings > Hotkeys (search \"LinTik\")."), "hint"));
-    note->setText(Hud::shared().captureNote());
-    l->addWidget(note);
+    l->addWidget(label(QStringLiteral("An ordinary window: it does not stay on top, pass clicks through or hide from screen capture. Put it on a second monitor. Assign hotkeys in OBS Settings > Hotkeys (search \"LinTik\")."), "hint"));
     l->addStretch();
 
     // Hotkeys change these too.
-    connect(&Hub::shared(), &Hub::uiChanged, area, [visible, through]() {
-        const QSignalBlocker a(visible), b(through);
+    connect(&Hub::shared(), &Hub::uiChanged, area, [visible]() {
+        const QSignalBlocker a(visible);
         visible->setChecked(Hud::config().value(QStringLiteral("visible")).toBool());
-        through->setChecked(Hud::config().value(QStringLiteral("click_through")).toBool());
     });
     return area;
 }

@@ -11,6 +11,5 @@ Plugin messages in the OBS log (Help > Log Files) start with `[lintik]`.
 | No music on stream | For YouTube requests: press **Add player to this scene**, approve the request, and check the "LinTik Player" volume. A video that blocks embedding is skipped. For local files: check the "LinTik Music" volume and that the file plays on its own. |
 | Chat does not connect | Sign in again, or set the chat username under Settings. The account must be live. |
 | Settings were reset | A damaged `lintik.json` is kept next to it with a `.corrupt` suffix; the previous good copy is `.bak`. |
-| HUD visible in capture (Linux) | Expected with display capture. See the HUD section in USAGE.md. |
-| HUD cannot be clicked | Click-through is on. Toggle it with its hotkey or on the Streamer HUD page. |
-| Cannot position the HUD on Wayland | Window placement and always-on-top depend on the compositor. Running OBS under X11/XWayland may help (untested). |
+| HUD visible on stream | Display capture shows it. Use game or window capture, or put the HUD on another monitor. |
+| Cannot position the HUD on Wayland | Window placement depends on the compositor. Running OBS under X11/XWayland may help (untested). |

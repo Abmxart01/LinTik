@@ -2,26 +2,16 @@
 #include "chat-view.hpp"
 #include "hub.hpp"
 
+#include <QCloseEvent>
 #include <QGuiApplication>
 #include <QLabel>
-#include <QMouseEvent>
 #include <QPainter>
 #include <QScreen>
 #include <QScrollBar>
-#include <QSizeGrip>
 #include <QTextBrowser>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWindow>
-
-#ifdef _WIN32
-#define NOMINMAX
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#ifndef WDA_EXCLUDEFROMCAPTURE
-#define WDA_EXCLUDEFROMCAPTURE 0x00000011
-#endif
-#endif
 
 namespace lintik {
 namespace {
@@ -60,7 +50,7 @@ Hud::Hud() : QWidget(nullptr)
 {
     setObjectName(QStringLiteral("lintikHud"));
     setWindowTitle(QStringLiteral("LinTik HUD"));
-    setAttribute(Qt::WA_TranslucentBackground);
+    setAttribute(Qt::WA_QuitOnClose, false);
     setAttribute(Qt::WA_ShowWithoutActivating);
     setMinimumSize(220, 160);
 
@@ -75,10 +65,8 @@ Hud::Hud() : QWidget(nullptr)
     feed_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     feed_->setStyleSheet(QStringLiteral("background: transparent; color: white;"));
     feed_->document()->setMaximumBlockCount(180);
-    grip_ = new QSizeGrip(this);
     root->addWidget(stats_);
     root->addWidget(feed_, 1);
-    root->addWidget(grip_, 0, Qt::AlignRight | Qt::AlignBottom);
 
     saveTimer_ = new QTimer(this);
     saveTimer_->setSingleShot(true);
@@ -95,14 +83,8 @@ void Hud::apply()
 {
     const QJsonObject c = config();
     applying_ = true;
-    Qt::WindowFlags flags = Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint;
-    const bool through = c.value(QStringLiteral("click_through")).toBool();
-    if (through)
-        flags |= Qt::WindowTransparentForInput | Qt::WindowDoesNotAcceptFocus;
-    if (flags != windowFlags())
-        setWindowFlags(flags); // hides the window; shown again below
-
-    opacity_ = qBound(0, c.value(QStringLiteral("opacity")).toInt(70), 100);
+    // An ordinary window on purpose: anti-cheat systems can flag windows that stay
+    // on top of a game, pass clicks through or hide from capture.
     QFont font = QGuiApplication::font();
     const QString family = c.value(QStringLiteral("font_family")).toString();
     if (!family.isEmpty())
@@ -112,7 +94,6 @@ void Hud::apply()
     feed_->setFont(font);
     stats_->setStyleSheet(QStringLiteral("color: #cfd3da;"));
     stats_->setVisible(c.value(QStringLiteral("show_stats")).toBool(true));
-    grip_->setVisible(!through);
 
     const QRect screen = QGuiApplication::primaryScreen() ? QGuiApplication::primaryScreen()->availableGeometry()
                                                           : QRect(0, 0, 1280, 720);
@@ -125,24 +106,7 @@ void Hud::apply()
         rect.moveTopLeft(screen.topLeft() + QPoint(40, 80)); // saved on a monitor that is gone
     setGeometry(rect);
 
-    const bool visible = c.value(QStringLiteral("visible")).toBool();
-    setVisible(visible);
-
-    const bool exclude = c.value(QStringLiteral("capture_exclude")).toBool(true);
-#ifdef _WIN32
-    captureNote_.clear();
-    if (!exclude)
-        captureNote_ = QStringLiteral("Capture exclusion is off: display capture can show the HUD.");
-    if (visible) {
-        const BOOL ok = SetWindowDisplayAffinity(reinterpret_cast<HWND>(winId()), exclude ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
-        if (!ok && exclude)
-            captureNote_ = QStringLiteral("Windows refused capture exclusion (needs Windows 10 2004 or newer). Use window or game capture.");
-    }
-#else
-    Q_UNUSED(exclude);
-    captureNote_ = QStringLiteral("Linux has no API to hide a window from screen capture. Display or screen capture will show the HUD: "
-                                  "use window capture, or keep the HUD on a monitor you do not capture.");
-#endif
+    setVisible(c.value(QStringLiteral("visible")).toBool());
     update();
     applying_ = false;
 }
@@ -167,16 +131,15 @@ void Hud::updateStats()
 void Hud::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(Qt::NoPen);
-    p.setBrush(QColor(14, 16, 20, opacity_ * 255 / 100));
-    p.drawRoundedRect(rect(), 6, 6);
+    p.fillRect(rect(), QColor(14, 16, 20));
 }
 
-void Hud::mousePressEvent(QMouseEvent *event)
+void Hud::closeEvent(QCloseEvent *event)
 {
-    if (event->button() == Qt::LeftButton && windowHandle())
-        windowHandle()->startSystemMove();
+    // Only the window's own close button turns the setting off, not OBS quitting.
+    if (event->spontaneous())
+        setValue(QStringLiteral("visible"), false);
+    QWidget::closeEvent(event);
 }
 
 void Hud::resizeEvent(QResizeEvent *event)
