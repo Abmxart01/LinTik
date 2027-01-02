@@ -10,14 +10,20 @@
 
 #include <obs-frontend-api.h>
 #include <obs-module.h>
+#include <util/config-file.h>
 #include <util/platform.h>
 
 #include <QApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLibrary>
 #include <QMainWindow>
 #include <QPointer>
+#include <QUuid>
 
 OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("lintik", "en-US")
@@ -77,6 +83,45 @@ void registerHotkeys()
             &k);
     }
     obs_frontend_add_save_callback(saveHotkeys, nullptr);
+}
+
+// Adds TikTok's own message page as one of OBS's Custom Browser Docks, once. The
+// streamer signs in inside the dock; LinTik's sign-in is not used. OBS reads the
+// list after loading plugins, so this must run from obs_module_load.
+void addDirectMessageDock()
+{
+    // OBS 31 moved docks to the user config. Looked up at run time so a build made
+    // against older headers still writes the right file.
+    using Getter = config_t *(*)();
+    QLibrary api(QStringLiteral("obs-frontend-api"), 0);
+    auto get = reinterpret_cast<Getter>(api.resolve("obs_frontend_get_user_config"));
+    if (!get)
+        get = reinterpret_cast<Getter>(api.resolve("obs_frontend_get_global_config"));
+    config_t *config = get ? get() : nullptr;
+    if (!config || config_get_bool(config, "LinTik", "DmDockAdded"))
+        return;
+
+    const char *raw = config_get_string(config, "BasicWindow", "ExtraBrowserDocks");
+    const QByteArray saved(raw ? raw : "");
+    const QJsonDocument doc = QJsonDocument::fromJson(saved);
+    // A list we cannot read is left alone rather than overwritten.
+    if (!saved.isEmpty() && !doc.isArray())
+        return;
+
+    QJsonArray docks = doc.array();
+    const QString url = QStringLiteral("https://www.tiktok.com/messages");
+    bool present = false;
+    for (const QJsonValue &dock : docks)
+        present = present || dock.toObject().value(QStringLiteral("url")).toString().startsWith(url);
+    if (!present) {
+        docks.append(QJsonObject{{QStringLiteral("title"), QStringLiteral("DM TikTok")},
+                                 {QStringLiteral("url"), url},
+                                 {QStringLiteral("uuid"), QUuid::createUuid().toString(QUuid::WithoutBraces)}});
+        config_set_string(config, "BasicWindow", "ExtraBrowserDocks",
+                          QJsonDocument(docks).toJson(QJsonDocument::Compact).constData());
+    }
+    config_set_bool(config, "LinTik", "DmDockAdded", true);
+    config_save_safe(config, "tmp", nullptr);
 }
 
 void shutdownLinTik()
@@ -240,6 +285,7 @@ bool obs_module_load(void)
     initProfileStorage();
     initLinTik();
     registerHotkeys();
+    addDirectMessageDock();
 
     // Crash recovery: silently close any leftover TikTok room if OBS previously crashed while live.
     tiklite::TaskPool::shared().submit([]() {

@@ -116,3 +116,7 @@ The TikLite update check is disabled in LinTik.
 ## Alert pictures
 
 In the overlay editor, select a **gift**, **donation** or **follow** widget and choose **Gambar notifikasi** (PNG, JPG, GIF or WEBP, up to 5 MB), then save. Make the widget tall enough for the picture. Untick **Tampilkan teks di bawah gambar** to show the picture alone. Pictures are stored in a `media` folder next to the LinTik settings; **Export** does not include them.
+
+## TikTok direct messages
+
+LinTik adds a **DM TikTok** dock once, on OBS builds that include the browser (Windows). Open it from the **Docks** menu and sign in there to read and answer messages and accept chat requests. To remove it, use **Docks > Custom Browser Docks**; it is not added again. Messages can hold private data, so do not capture the OBS window on stream.
